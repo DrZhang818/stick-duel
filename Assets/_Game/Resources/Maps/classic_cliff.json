@@ -1,0 +1,16 @@
+{
+    "mapId": "classic_cliff",
+    "displayName": "断崖神殿",
+    "gravityScale": 1.0,
+    "killY": -10.0,
+    "cameraBounds": { "minX": -12.0, "maxX": 12.0, "minY": -6.0, "maxY": 9.0 },
+    "spawnPoints": [
+        { "playerIndex": 0, "x": -4.0, "y": 2.0 },
+        { "playerIndex": 1, "x": 4.0, "y": 2.0 }
+    ],
+    "elements": [
+        { "type": "StaticPlatform", "x": 0.0, "y": -0.6, "w": 12.0, "h": 1.2, "rot": 0.0 },
+        { "type": "StaticPlatform", "x": -8.3, "y": 1.3, "w": 3.0, "h": 0.6, "rot": -12.0 },
+        { "type": "StaticPlatform", "x": 8.3, "y": 1.3, "w": 3.0, "h": 0.6, "rot": 12.0 }
+    ]
+}

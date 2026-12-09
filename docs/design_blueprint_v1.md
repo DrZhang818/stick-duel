@@ -18,7 +18,7 @@
 
 | 维度 | v0.1 必须完成（In Scope） | 后续版本迭代（Out of Scope） |
 | :--- | :--- | :--- |
-| **对战模式** | 局域网 1v1 对战（三局两胜）、单机练习（玩家 vs 简易人机/木桩） | 2v2 混战、无尽生存波次、公网匹配排位 |
+| **对战模式** | 局域网 1v1 无限回合积分对战、单机练习（玩家 vs 简易人机/木桩） | 2v2 混战、无尽生存波次、公网匹配排位 |
 | **角色系统** | 物理主动布娃娃火柴人、2 种配色区分（红/蓝） | 换装商城、自定义皮肤与拖尾 |
 | **武器数量** | **3 把**（覆盖近战、重击飞、远程弹道 3 类底层机制） | 20+ 武器图鉴、抓钩/传送门等复杂特种武器 |
 | **地图数量** | **3 张**（覆盖静态深渊、物理吊桥/岩浆、弹跳/移动平台） | 玩家内置可视化地图编辑器、随机事件地图 |
@@ -64,6 +64,8 @@ Android 横屏的左右下方各放一个轮盘，尺寸与样式一致，两只
 | **光剑（Light Blade）** | 均衡近战 | 轻 / 快 | 18 | 中 | **冲刺斩**（沿朝向短距突进，CD `5s`） | 基础近战挥舞、拖尾特效、突进冲量 |
 | **重锤（War Hammer）** | 重型击飞 | 重 / 慢 | 26 | 极强 | **震地冲击**（大范围击飞冲击波，CD `6s`） | 重武器配重平衡、范围 AOE 击退 |
 | **能量弓（Energy Bow）** | 远程弹道 | 轻 / 中 | 15（箭） | 弱 | **蓄力连射**（发射受重力影响的箭矢，CD `1.5s`） | 投射物生成、网络同步与销毁 |
+
+首批 `.asset` 保存在 [`Assets/_Game/ScriptableObjects/Weapons/`](../Assets/_Game/ScriptableObjects/Weapons)。`WeaponConfig` 使用稳定武器 ID，配置质量（kg）、持械目标角速度（°/s）、基础伤害、参考命中速度（m/s）、击退冲量（N·s）和按技能类型读取的参数。质量、挥速、击退及技能细节使用可在 Inspector 调整的初值。
 
 ### 2.4 v0.1 首发地图规格（数据驱动 JSON）
 
@@ -137,6 +139,8 @@ flowchart TD
 
 ### 3.3 对局状态机（MatchManager）
 
+每次开战双方从 `0` 分开始。同一场对战持续开新回合，由 Host 在回合结束时给唯一胜者加 `1` 分。同一物理步内双方都被淘汰时判平局，比分保持原值。回合重置角色、武器与机关状态，保留累计比分。玩家退出、断线或房主结束时终止这场对战。
+
 ```mermaid
 stateDiagram-v2
     [*] --> MainMenu
@@ -145,37 +149,27 @@ stateDiagram-v2
     Lobby --> LoadingMap : 双方准备就绪并选定地图
     LoadingMap --> Countdown : 地图与角色生成完毕
     Countdown --> Fighting : 3-2-1 倒计时结束
-    Fighting --> RoundEnd : 一方死亡或掉落
-    RoundEnd --> LoadingMap : 未满胜场(重置本局)
-    RoundEnd --> MatchEnd : 达成三局两胜
-    MatchEnd --> Lobby : 返回房间选图换武器
-    MatchEnd --> LoadingMap : 再来一局
-    Fighting --> Lobby : 断线或房主终止
+    Fighting --> RoundEnd : 出现淘汰，结算本回合
+    RoundEnd --> LoadingMap : 显示累计比分，自动开始下一回合
+    Fighting --> Lobby : 退出联机、断线或房主结束
+    RoundEnd --> Lobby : 退出联机、断线或房主结束
+    Fighting --> MainMenu : 退出单机练习
+    RoundEnd --> MainMenu : 退出单机练习
 ```
 
-### 3.4 地图数据 JSON 规范（`MapData` 示例）
+### 3.4 地图数据 JSON 规范（`MapData`）
 
-所有地图由统一 `MapLoader` 在开局时读取 JSON 生成，Host 与 Client 按同一份地图 ID 各自构建静态地形，动态机关位置由 Host 同步：
+三张地图配置位于 [`Assets/_Game/Resources/Maps/`](../Assets/_Game/Resources/Maps)。文件名与 `mapId` 相同。`MapData.TryLoad` 按 ID 读取并校验配置，`MapLoader` 负责用配置生成地形和机关。Host 与 Client 按同一份地图 ID 各自构建静态地形，动态机关由 Host 同步。
 
-```json
-{
-  "mapId": "lava_bridge",
-  "displayName": "熔岩吊桥",
-  "gravityScale": 1.0,
-  "killY": -12.0,
-  "cameraBounds": { "minX": -18, "maxX": 18, "minY": -10, "maxY": 14 },
-  "spawnPoints": [
-    { "playerIndex": 0, "x": -7.5, "y": 3.0 },
-    { "playerIndex": 1, "x": 7.5, "y": 3.0 }
-  ],
-  "elements": [
-    { "type": "StaticPlatform", "x": -8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0 },
-    { "type": "StaticPlatform", "x": 8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0 },
-    { "type": "RopeBridge", "startX": -5.0, "endX": 5.0, "y": 0.2, "segments": 8 },
-    { "type": "RisingLava", "startY": -9.0, "maxY": -1.5, "riseSpeed": 0.15, "delay": 10.0 }
-  ]
-}
-```
+地图顶层包含 `mapId`、`displayName`、`gravityScale`、`killY`、`cameraBounds`、`spawnPoints` 和 `elements`。出生点用 `playerIndex` 区分玩家 0 和 1，位置在相机边界内且高于淘汰线。坐标和尺寸使用 Unity 世界单位，`rot` 使用度。
+
+| `elements[].type` | 字段与含义 |
+| --- | --- |
+| `StaticPlatform` | 中心 `x/y`、宽高 `w/h`、旋转 `rot`。 |
+| `MovingPlatform` | 静态平台字段，另加终点 `endX/endY` 和往返速度 `speed`。 |
+| `BouncePad` | 静态平台字段，另加向上冲量 `launchImpulse`。 |
+| `RopeBridge` | 水平锚点 `startX/endX`、桥面中心高度 `y`、桥段厚度 `h`、桥段数 `segments`。 |
+| `RisingLava` | 覆盖相机横向范围，顶面由 `startY` 上升到 `maxY`，`riseSpeed` 为每秒位移，`delay` 为开始延迟秒数。 |
 
 ---
 
@@ -204,7 +198,7 @@ sequenceDiagram
 
     Note over C,H: 3. 瞬时事件触发
     H-->>C: ClientRpc: OnHit(pos, dmg, isHeadshot) -> 播放顿帧/火花/音效
-    H-->>C: ClientRpc: OnRoundEnd(winnerId, score) -> 弹出回合结算
+    H-->>C: ClientRpc: OnRoundEnd(winnerId, p1Score, p2Score) -> 显示回合结果及累计比分
 ```
 
 ### 4.2 带宽与流畅度优化要点
@@ -226,9 +220,9 @@ flowchart LR
     B --> C["战前准备房 (选地图 / 选武器 / 准备)"]
     C --> D["对战界面 (HUD: 血条、比分、Ping、双轮盘)"]
     E --> D
-    D --> F["结算弹窗 (再来一局 / 返回房间)"]
-    F --> C
+    D --> F["回合结算 (本回合结果 / 累计比分)"]
     F --> D
+    F --> B
 ```
 
 ---
@@ -265,6 +259,6 @@ Assets/_Game/
 | 阶段 | 核心目标 | 验收标准（Definition of Done） |
 | :--- | :--- | :--- |
 | **M1：核心手感原型** | 主动布娃娃、双轮盘、蓄力跳跃与防御、木桩与本地双控、光剑攻击判定 | 角色能稳定站立行走，走位与挥武器可同时控制，蓄力有效且反馈明确，速度门槛与同源冷却生效 |
-| **M2：地图与武器扩充** | 完成 `MapLoader` + 3 张 JSON 地图 + 3 把首发武器 + 动态相机 | 切换 JSON 即可生成 3 张不同地图；吊桥/岩浆/蹦床生效；光剑/重锤/弓箭技能正常 |
-| **M3：Mirror 局域网联机** | 接入 Mirror + UDP 扫房/IP 加入 + Host-Client 状态同步 | Mac 本地双开（Editor + 打包端）完成完整三局两胜局域网对战，无明显瞬移与不同步 |
+| **M2：地图与武器扩充** | 实现 `MapLoader`、三把武器的行为和技能、动态相机，消费首批地图与武器配置 | 切换 JSON 即可生成 3 张不同地图，吊桥、岩浆、蹦床生效，三把武器技能正常 |
+| **M3：Mirror 局域网联机** | 接入 Mirror、UDP 扫房和 IP 直连，实现 Host-Client 状态同步及无限回合 | Mac 本地双开（Editor + 打包端）连续打多轮，回合自动重开，双方看到一致的累计比分，房主可结束对战 |
 | **M4：安卓打包与真机打磨** | 导出 Android APK（IL2CPP + ARM64）+ 触屏摇杆适配 + 音效粒子 | 两台安卓手机通过个人热点成功发现房间并流畅联机，60 FPS 稳定运行 |

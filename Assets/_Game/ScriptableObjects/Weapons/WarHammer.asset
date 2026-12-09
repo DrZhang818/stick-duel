@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a577e975c0b51a4aef5306e0a983b42, type: 3}
+  m_Name: WarHammer
+  m_EditorClassIdentifier:
+  weaponId: war_hammer
+  displayName: 重锤
+  kind: 0
+  mass: 1.6
+  swingDegreesPerSecond: 300
+  baseDamage: 26
+  referenceHitSpeed: 5
+  knockbackImpulse: 5.5
+  skill:
+    kind: 1
+    cooldownSeconds: 6
+    dashImpulse: 0
+    shockwaveRadius: 2.5
+    shockwaveImpulse: 7.5
+    chargeSeconds: 0
+    burstCount: 0
+    burstIntervalSeconds: 0
+    projectileSpeed: 0
+    projectileGravityScale: 0
+    projectileLifetimeSeconds: 0

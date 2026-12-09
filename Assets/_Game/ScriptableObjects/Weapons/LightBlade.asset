@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0a577e975c0b51a4aef5306e0a983b42, type: 3}
+  m_Name: LightBlade
+  m_EditorClassIdentifier:
+  weaponId: light_blade
+  displayName: 光剑
+  kind: 0
+  mass: 0.35
+  swingDegreesPerSecond: 720
+  baseDamage: 18
+  referenceHitSpeed: 5
+  knockbackImpulse: 2.6
+  skill:
+    kind: 0
+    cooldownSeconds: 5
+    dashImpulse: 4.5
+    shockwaveRadius: 0
+    shockwaveImpulse: 0
+    chargeSeconds: 0
+    burstCount: 0
+    burstIntervalSeconds: 0
+    projectileSpeed: 0
+    projectileGravityScale: 0
+    projectileLifetimeSeconds: 0

@@ -19,6 +19,7 @@
 
 - **引擎与目标平台**：Unity 2022.3 LTS 或 Unity 6（`2D URP` 模板）、C#、Mirror（KCP 传输 + UDP 局域网发现）；主力运行端为 Android（横屏，IL2CPP + ARM64），调试端为 macOS / Windows Unity Editor。
 - **操控方案（v0.1 锁定）**：Android 横屏使用左右两个同样大小和样式的轮盘。左轮盘横向控制移动，上划蓄力跳跃，下划蓄力防御；右轮盘拖动控制持械手方向，双击触发武器技能。Unity Editor 键鼠映射见 `docs/m1_core_feel_plan.md`。
+- **对局规则（v0.1）**：同一场对战内回合持续循环。每回合胜者获得 `1` 分，平局双方保留原比分。比分跨回合累计，新开对战时归零，联机由 Host 结算。
 - **分层与依赖方向**：
   - 表现与交互层（`UI/`、动态相机、视听反馈）依赖核心玩法层与网络事件，不反向把玩法判定写进 UI。
   - 核心玩法层（`Core/`、`Input/`、`Ragdoll/`、`Combat/`、`Map/`）由 Host 权威演算，通过统一 `IPlayerInput` 与配置数据层解耦。

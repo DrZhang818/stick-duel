@@ -1,0 +1,17 @@
+{
+    "mapId": "lava_bridge",
+    "displayName": "熔岩吊桥",
+    "gravityScale": 1.0,
+    "killY": -12.0,
+    "cameraBounds": { "minX": -18.0, "maxX": 18.0, "minY": -10.0, "maxY": 14.0 },
+    "spawnPoints": [
+        { "playerIndex": 0, "x": -7.5, "y": 3.0 },
+        { "playerIndex": 1, "x": 7.5, "y": 3.0 }
+    ],
+    "elements": [
+        { "type": "StaticPlatform", "x": -8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0.0 },
+        { "type": "StaticPlatform", "x": 8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0.0 },
+        { "type": "RopeBridge", "startX": -5.0, "endX": 5.0, "y": 0.2, "h": 0.25, "segments": 8 },
+        { "type": "RisingLava", "startY": -9.0, "maxY": -1.5, "riseSpeed": 0.15, "delay": 10.0 }
+    ]
+}
