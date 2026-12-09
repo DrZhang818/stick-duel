@@ -394,6 +394,7 @@ GameObject:
   m_Component:
   - component: {fileID: 774845658}
   - component: {fileID: 774845657}
+  - component: {fileID: 774845659}
   m_Layer: 0
   m_Name: M1 Physics Lab
   m_TagString: Untagged
@@ -412,10 +413,22 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 713be63b9e4e457385e2c114fd4f46f8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Core.M1PhysicsLab
+  m_EditorClassIdentifier: StickDuel.Core::StickDuel.Core.M1PhysicsLab
   playerOne: {fileID: 1702911738}
   playerTwo: {fileID: 1338315251}
   arenaCamera: {fileID: 161799534}
+--- !u!114 &774845659
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 774845656}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68d7560e8ddb46e8be90cee1f89f8a30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: StickDuel.UI::StickDuel.UI.M1LabHud
 --- !u!4 &774845658
 Transform:
   m_ObjectHideFlags: 0
@@ -598,7 +611,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 04d120f5879f47eeb74b6dc453c74d80, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Ragdoll.RagdollController
+  m_EditorClassIdentifier: StickDuel.Ragdoll::StickDuel.Ragdoll.RagdollController
 --- !u!1 &1462865858
 GameObject:
   m_ObjectHideFlags: 0
@@ -888,7 +901,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 04d120f5879f47eeb74b6dc453c74d80, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Ragdoll.RagdollController
+  m_EditorClassIdentifier: StickDuel.Ragdoll::StickDuel.Ragdoll.RagdollController
 --- !u!1 &1854474026
 GameObject:
   m_ObjectHideFlags: 0

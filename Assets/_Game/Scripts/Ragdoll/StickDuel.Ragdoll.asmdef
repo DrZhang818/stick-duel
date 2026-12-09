@@ -1,0 +1,8 @@
+{
+    "name": "StickDuel.Ragdoll",
+    "rootNamespace": "StickDuel.Ragdoll",
+    "references": [
+        "StickDuel.Input",
+        "StickDuel.Combat"
+    ]
+}

@@ -20,6 +20,9 @@ MonoBehaviour:
   baseDamage: 18
   referenceHitSpeed: 5
   knockbackImpulse: 2.6
+  sustainedContactDamage: 6
+  sustainedContactInterval: 0.22
+  sustainedContactImpulse: 0.45
   skill:
     kind: 0
     cooldownSeconds: 5

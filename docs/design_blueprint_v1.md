@@ -46,13 +46,13 @@ Android 横屏的左右下方各放一个轮盘，尺寸与样式一致，两只
 1. **精简 2D 主动布娃娃骨架（9 刚体）**
    - 组成：`Head`（头）、`Torso`（躯干）、`UpperArm_L/R`、`LowerArm_L/R`、`Leg_L/R`、`Weapon`（武器独立刚体挂载于主手）。
    - 关节：全部使用 `HingeJoint2D` + 角度限位（Angle Limits），防止肢体反折鬼畜。
-   - 主动平衡：躯干与双腿挂载 `MuscleBalance` 脚本，每帧在 `FixedUpdate` 中根据目标站立角与当前角度差施加受限扭矩（PD 控制器）；受重击时临时将肌肉刚度降至 `20%` 持续 `0.3s`，制造自然踉跄与击飞。
+   - 主动平衡：角色在固定物理步执行限力移动、步态平衡及持械瞄准。支撑相和摆动相采用不同的脚底摩擦，髋部托举依据脚下地面高度生效。未防御的重击将驱动力与关节扭矩上限降到常态的 `20%`，持续 `0.3 s`。
 2. **伤害判定与防鬼畜规则**
-   - **最小有效速度阈值**：武器相对碰撞速度 `< 2.5 m/s` 时**不扣血**（杜绝武器贴在身上蹭血）。
+   - **冲击速度阈值**：新接触点相对速度达到 `2.5 m/s` 才能触发冲击伤害。持续接触伤害由武器显式启用，按连续接触间隔结算。
    - **部位伤害倍率**：头部 `1.5x`、躯干 `1.0x`、四肢 `0.7x`。
    - **伤害计算公式**：
      $$\text{Damage} = \text{BaseDamage} \times \text{PartMultiplier} \times \text{Clamp}\left(\frac{v_{\text{rel}}}{v_{\text{ref}}}, 0.4, 1.5\right)$$
-   - **受击无敌帧**：每个玩家对同一攻击源拥有 `0.18s` 独立伤害冷却，避免穿插卡帧瞬间秒杀。
+   - **同源冷却**：同一受击方对每把武器分别记录最近一次成功伤害。冲击使用 `0.18 s` 冷却，持续接触使用该武器的持续间隔。分离清除持续接触的累积时长。
    - **蓄力防御**：左轮盘下划蓄力，松手开启防御窗口。进入窗口的有效身体命中按配置降低伤害和击退，仍触发受击反馈与同源冷却。
    - **击退与拼刀**：命中身体施加沿挥舞方向的冲量（Impulse）；双方武器碰撞体相撞触发**拼刀**（双向反冲 + 火花粒子 + 金属音效，不扣血）。
    - **淘汰条件**：生命值（默认 `100 HP`）归零，或核心躯干触碰致命环境（深渊边界 / 岩浆）。死亡瞬间关闭全部肌肉平衡，切换为纯软布娃娃。
@@ -65,7 +65,7 @@ Android 横屏的左右下方各放一个轮盘，尺寸与样式一致，两只
 | **重锤（War Hammer）** | 重型击飞 | 重 / 慢 | 26 | 极强 | **震地冲击**（大范围击飞冲击波，CD `6s`） | 重武器配重平衡、范围 AOE 击退 |
 | **能量弓（Energy Bow）** | 远程弹道 | 轻 / 中 | 15（箭） | 弱 | **蓄力连射**（发射受重力影响的箭矢，CD `1.5s`） | 投射物生成、网络同步与销毁 |
 
-首批 `.asset` 保存在 [`Assets/_Game/ScriptableObjects/Weapons/`](../Assets/_Game/ScriptableObjects/Weapons)。`WeaponConfig` 使用稳定武器 ID，配置质量（kg）、持械目标角速度（°/s）、基础伤害、参考命中速度（m/s）、击退冲量（N·s）和按技能类型读取的参数。质量、挥速、击退及技能细节使用可在 Inspector 调整的初值。
+首批 `.asset` 保存在 [`Assets/_Game/ScriptableObjects/Weapons/`](../Assets/_Game/ScriptableObjects/Weapons)。`WeaponConfig` 使用稳定武器 ID，配置质量（kg）、持械目标角速度（°/s）、基础伤害、参考命中速度（m/s）、击退冲量（N·s）和按技能类型读取的参数。质量、挥速、击退及技能细节使用可在 Inspector 调整的初值。 光剑启用持续接触灼烧，基础伤害 `6 HP`、间隔 `0.22 s`、击退冲量 `0.45 N·s`。灼烧应用部位与防御系数，并与冲击区分反馈。
 
 ### 2.4 v0.1 首发地图规格（数据驱动 JSON）
 
@@ -81,47 +81,7 @@ Android 横屏的左右下方各放一个轮盘，尺寸与样式一致，两只
 
 ### 3.1 总体分层架构
 
-```mermaid
-flowchart TD
-    subgraph UILayer["表现与交互层 (Client / Host)"]
-        UI["UI 系统 (大厅 / HUD / 结算)"]
-        Cam["动态追踪相机 (双人缩放 + 震屏)"]
-        FX["视听反馈 (音效 / 粒子 / 拖尾 / 顿帧)"]
-    end
-
-    subgraph CoreLayer["核心玩法层 (Host 权威演算)"]
-        Match["对局流程管理 (MatchManager)"]
-        Input["统一输入抽象 (触控 / 键盘)"]
-        Char["角色物理骨架 (Active Ragdoll)"]
-        Weapon["武器与技能系统"]
-        Combat["攻击判定与血量状态"]
-        Map["地图加载器与墙体/机关系统"]
-    end
-
-    subgraph NetLayer["联机通信层 (Mirror + KCP)"]
-        Disc["局域网发现 (UDP 广播 + IP 直连)"]
-        Sync["网络同步 (输入上传 / 刚体快照 / RPC 事件)"]
-    end
-
-    subgraph DataLayer["配置数据层"]
-        WConfig["WeaponConfig (ScriptableObject)"]
-        MConfig["MapData (JSON 地图文件)"]
-    end
-
-    Input --> Sync
-    Sync --> Match
-    Match --> Map
-    Match --> Char
-    Char --> Weapon
-    Weapon --> Combat
-    Combat --> FX
-    Combat --> Match
-    Char --> Cam
-    WConfig --> Weapon
-    MConfig --> Map
-    Disc --> Sync
-    Sync --> UI
-```
+项目按物理工程配置、输入、角色、战斗、对局编排、地图、表现和联机划分职责。输入通过统一协议进入角色，角色和战斗在固定物理步工作。场景编排接入输入与重置，表现读取玩法状态及公开事件。M3 的 Host 权威与同步流程见 §4。各模块的状态、接口、子功能与阶段分工见 [模块架构与双人分工](development_modules.md)。
 
 ### 3.2 Unity 2D 物理碰撞分层矩阵（Layer Collision Matrix）
 

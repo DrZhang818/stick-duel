@@ -1,0 +1,9 @@
+{
+    "name": "StickDuel.UI",
+    "rootNamespace": "StickDuel.UI",
+    "references": [
+        "StickDuel.Core",
+        "StickDuel.Ragdoll",
+        "StickDuel.Combat"
+    ]
+}

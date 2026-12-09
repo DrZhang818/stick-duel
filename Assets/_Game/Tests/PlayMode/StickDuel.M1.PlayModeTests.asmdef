@@ -1,7 +1,14 @@
 {
     "name": "StickDuel.M1.PlayModeTests",
     "rootNamespace": "StickDuel.Tests",
-    "references": ["StickDuel"],
-    "optionalUnityReferences": ["TestAssemblies"],
+    "references": [
+        "StickDuel.Input",
+        "StickDuel.Combat",
+        "StickDuel.Ragdoll",
+        "StickDuel.Core"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
     "autoReferenced": false
 }

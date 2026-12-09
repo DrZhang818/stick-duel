@@ -4,7 +4,7 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 
 ## 当前状态
 
-M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持站桩、双人键鼠调试、蓄力跳跃与防御、光剑命中和拼刀。双轮盘、正式试玩场景和视听反馈按 M1 分工接入。
+M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持站桩、双人键鼠调试、蓄力跳跃与防御、光剑冲击与持续灼烧，以及拼刀。双轮盘、正式试玩场景和视听反馈按 M1 分工接入。
 
 ## v0.1 玩法
 
@@ -45,7 +45,7 @@ stick-duel/
 │   ├── design_blueprint_v1.md      # v0.1 设计蓝图
 │   ├── m1_core_feel_plan.md        # M1 计划与 Editor 验收条件
 │   ├── m1_progress.md              # M1 实测记录
-│   └── development_modules.md     # 双人开发分工
+│   └── development_modules.md     # 模块架构、职责与双人分工
 ├── Packages/                      # Unity 依赖与版本锁定
 ├── ProjectSettings/               # Editor、URP 与 Physics2D 配置
 └── Assets/
@@ -54,13 +54,13 @@ stick-duel/
     └── _Game/
         ├── Scenes/                # 场景
         ├── Scripts/
-        │   ├── Core/              # 对局流程、通用配置
-        │   ├── Input/             # 双轮盘、键鼠与统一输入接口
-        │   ├── Ragdoll/           # 角色骨架、主动平衡、肢体碰撞
-        │   ├── Combat/            # 武器、伤害、生命值与命中规则
-        │   ├── Map/               # 地图加载、平台与机关
-        │   ├── Network/           # 局域网发现、输入与状态同步
-        │   ├── UI/                # 轮盘、大厅、HUD 与结算
+        │   ├── Core/              # 场景编排、控制模式与重置
+        │   ├── Input/             # 键鼠适配与统一输入协议
+        │   ├── Ragdoll/           # 骨架、地面支撑、步态与关节驱动
+        │   ├── Combat/            # 武器接触、灼烧、命中与生命值
+        │   ├── Map/               # 地图数据读取与校验
+        │   ├── Network/           # M3 局域网发现与权威同步
+        │   ├── UI/                # 调试 HUD 与玩法反馈
         │   └── Editor/            # Unity Editor 配置和校验工具
         ├── ScriptableObjects/
         │   └── Weapons/           # 武器配置
@@ -106,7 +106,7 @@ stick-duel/
 - [v0.1 设计蓝图](docs/design_blueprint_v1.md)
 - [M1 核心手感原型计划](docs/m1_core_feel_plan.md)
 - [M1 进度与实测](docs/m1_progress.md)
-- [双人开发分工](docs/development_modules.md)
+- [模块架构、功能清单与双人分工](docs/development_modules.md)
 - [项目工程约定](AGENTS.md)
 
 ## 许可证

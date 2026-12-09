@@ -61,6 +61,12 @@ namespace StickDuel.Combat
         [SerializeField, Min(0f)] private float baseDamage = 10f;
         [SerializeField, Min(0.01f)] private float referenceHitSpeed = 5f;
         [SerializeField, Min(0f)] private float knockbackImpulse = 2f;
+
+        [Header("持续接触灼烧")]
+        [SerializeField, Min(0f)] private float sustainedContactDamage;
+        [SerializeField, Min(0.05f)] private float sustainedContactInterval = 0.22f;
+        [SerializeField, Min(0f)] private float sustainedContactImpulse;
+
         [SerializeField] private WeaponSkillConfig skill = new WeaponSkillConfig();
 
         public string WeaponId => weaponId;
@@ -71,6 +77,10 @@ namespace StickDuel.Combat
         public float BaseDamage => baseDamage;
         public float ReferenceHitSpeed => referenceHitSpeed;
         public float KnockbackImpulse => knockbackImpulse;
+        public bool HasSustainedContactDamage => sustainedContactDamage > 0f;
+        public float SustainedContactDamage => sustainedContactDamage;
+        public float SustainedContactInterval => sustainedContactInterval;
+        public float SustainedContactImpulse => sustainedContactImpulse;
         public WeaponSkillConfig Skill => skill;
     }
 }

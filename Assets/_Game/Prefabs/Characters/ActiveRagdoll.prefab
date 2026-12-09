@@ -293,7 +293,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &4545508163390924161
@@ -433,7 +433,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &6107368599025772778
@@ -572,7 +572,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 0
 --- !u!233 &6164682905988011144
@@ -712,7 +712,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &3487895093017544125
@@ -1215,7 +1215,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 1
 --- !u!1 &7000826281120048293
@@ -1271,7 +1271,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5af266f874b844e09ae7de4b98aaedc5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Combatant
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Combatant
 --- !u!114 &4736542587618564886
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1283,7 +1283,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 04d120f5879f47eeb74b6dc453c74d80, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Ragdoll.RagdollController
+  m_EditorClassIdentifier: StickDuel.Ragdoll::StickDuel.Ragdoll.RagdollController
   torso: {fileID: 3102108532608430542}
   leftLeg: {fileID: 5729831302461943377}
   rightLeg: {fileID: 371970773401445485}
@@ -1401,7 +1401,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &2739036999221962437
@@ -1632,7 +1632,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &1057843827222583777
@@ -1863,7 +1863,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ca9860ce25014b698c1ef2bf1abc76e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.Hurtbox
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.Hurtbox
   owner: {fileID: 4659749974928757077}
   region: 2
 --- !u!233 &7929948357826076881
@@ -2002,4 +2002,4 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91de9029188c474eb3205d5171d662b1, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.MeleeBlade
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.MeleeBlade

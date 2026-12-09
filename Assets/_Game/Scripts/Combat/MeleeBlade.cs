@@ -15,6 +15,7 @@ namespace StickDuel.Combat
         private readonly Dictionary<Combatant, PendingHit> _hits = new();
         private readonly List<PendingClash> _clashes = new();
         private Rigidbody2D _body;
+        private SustainedBladeContacts _sustainedContacts;
 
         private const float ClashImpulse = 0.75f;
 
@@ -50,6 +51,7 @@ namespace StickDuel.Combat
         private void Awake()
         {
             _body = GetComponent<Rigidbody2D>();
+            _sustainedContacts = new SustainedBladeContacts(_hits.ContainsKey);
         }
 
         public void Configure(Combatant newOwner, WeaponConfig weaponConfig)
@@ -60,13 +62,17 @@ namespace StickDuel.Combat
 
         private void FixedUpdate()
         {
-            ResolveContacts(Time.fixedTimeAsDouble);
+            ResolveContacts(Time.fixedTimeAsDouble, Time.fixedDeltaTime);
         }
 
-        private void ResolveContacts(double physicsTime)
+        private void ResolveContacts(double physicsTime, float dt)
         {
             foreach (PendingHit hit in _hits.Values)
-                hit.Part.Owner.ReceiveHit(this, hit.Part, hit.Point, hit.Velocity, physicsTime);
+            {
+                if (hit.Part.Owner.ReceiveHit(this, config, hit.Part, hit.Point, hit.Velocity, physicsTime))
+                    _sustainedContacts.Restart(hit.Part.Owner);
+            }
+            _sustainedContacts.Resolve(this, config, physicsTime, dt);
 
             foreach (PendingClash clash in _clashes)
             {
@@ -82,12 +88,14 @@ namespace StickDuel.Combat
                 clash.Other.Clashed?.Invoke(clash.Point);
             }
 
-            ClearContacts();
+            _hits.Clear();
+            _clashes.Clear();
         }
 
         public void ClearContacts()
         {
             _hits.Clear();
+            _sustainedContacts?.Clear();
             _clashes.Clear();
         }
 
@@ -104,9 +112,11 @@ namespace StickDuel.Combat
                 return;
             }
 
-            if (!owner.IsAlive || !collision.collider.TryGetComponent(out Hurtbox part) ||
-                part.Owner == null || part.Owner == owner || !part.Owner.IsAlive)
+            if (!TryGetEnemyHurtbox(collision, out Hurtbox part))
                 return;
+
+            if (config.HasSustainedContactDamage)
+                RecordSustainedContact(part, collision.GetContact(0).point);
 
             for (int i = 0; i < collision.contactCount; i++)
             {
@@ -123,6 +133,33 @@ namespace StickDuel.Combat
                     velocity = -velocity;
                 _hits[part.Owner] = new PendingHit(part, contact.point, velocity);
             }
+        }
+
+        private void OnCollisionStay2D(Collision2D collision)
+        {
+            if (owner == null || config == null || !config.HasSustainedContactDamage || collision.contactCount == 0)
+                return;
+
+            if (!TryGetEnemyHurtbox(collision, out Hurtbox part))
+                return;
+
+            RecordSustainedContact(part, collision.GetContact(0).point);
+        }
+
+        private bool TryGetEnemyHurtbox(Collision2D collision, out Hurtbox part)
+        {
+            part = null;
+            return owner.IsAlive &&
+                   collision.collider.TryGetComponent(out part) &&
+                   part.Owner != null &&
+                   part.Owner != owner &&
+                   part.Owner.IsAlive;
+        }
+
+        private void RecordSustainedContact(Hurtbox part, Vector2 point)
+        {
+            Vector2 push = part.Body.worldCenterOfMass - _body.worldCenterOfMass;
+            _sustainedContacts.Record(part, point, push);
         }
     }
 }

@@ -302,6 +302,6 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 91de9029188c474eb3205d5171d662b1, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::StickDuel.Combat.MeleeBlade
+  m_EditorClassIdentifier: StickDuel.Combat::StickDuel.Combat.MeleeBlade
   config: {fileID: 11400000, guid: 4d304699894b59569e80e22a8ecc9f81, type: 2}
   owner: {fileID: 0}

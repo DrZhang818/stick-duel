@@ -301,24 +301,95 @@ namespace StickDuel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SustainedContactCannotHitAgain()
+        public IEnumerator SustainedContactBurnsPeriodicallyOnlyForBurnWeapons()
         {
+            // 光剑：高速砍中并持续抵住，按配置间隔周期性灼烧扣血，不会每帧刷屏。
             Vector2 origin = new(39f, 24f);
-            Rigidbody2D sword = CreateBlade(origin, 0).GetComponent<Rigidbody2D>();
+            MeleeBlade lightBlade = CreateBlade(origin, 0);
+            Rigidbody2D sword = lightBlade.GetComponent<Rigidbody2D>();
             Hurtbox target = CreateTarget(origin + Vector2.right * 0.45f, HitRegion.Torso);
             target.Body.bodyType = RigidbodyType2D.Kinematic;
-            int hits = 0;
-            target.Owner.Hit += _ => hits++;
+            var hits = new List<HitResult>();
+            target.Owner.Hit += hits.Add;
             sword.linearVelocity = Vector2.right * 5f;
             yield return Ticks(3);
-            Assert.That(hits, Is.EqualTo(1));
-            for (int i = 0; i < 20; i++)
+            Assert.That(hits.Count, Is.EqualTo(1));
+            Assert.That(hits[0].Sustained, Is.False);
+            for (int i = 0; i < 24; i++)
             {
                 sword.linearVelocity = Vector2.right * 5f;
                 yield return Ticks(1);
                 Assert.That(sword.IsTouching(target.GetComponent<Collider2D>()), Is.True);
             }
-            Assert.That(hits, Is.EqualTo(1));
+            Assert.That(hits.Count, Is.InRange(2, 4));
+            Assert.That(hits[1].Sustained, Is.True);
+            Assert.That(hits[1].Damage, Is.EqualTo(lightBlade.Config.SustainedContactDamage).Within(0.05f));
+
+            // 非灼烧武器（默认 sustainedContactDamage = 0）：持续贴住不会再次扣血。
+            Vector2 plainOrigin = new(39f, 28f);
+            MeleeBlade plainBlade = CreateBlade(plainOrigin, 0);
+            WeaponConfig plainConfig = ScriptableObject.CreateInstance<WeaponConfig>();
+            plainBlade.Configure(plainBlade.transform.parent.GetComponent<Combatant>(), plainConfig);
+            Rigidbody2D plainBody = plainBlade.GetComponent<Rigidbody2D>();
+            Hurtbox plainTarget = CreateTarget(plainOrigin + Vector2.right * 0.45f, HitRegion.Torso);
+            plainTarget.Body.bodyType = RigidbodyType2D.Kinematic;
+            int plainHits = 0;
+            plainTarget.Owner.Hit += _ => plainHits++;
+            plainBody.linearVelocity = Vector2.right * 5f;
+            yield return Ticks(3);
+            Assert.That(plainHits, Is.EqualTo(1));
+            for (int i = 0; i < 20; i++)
+            {
+                plainBody.linearVelocity = Vector2.right * 5f;
+                yield return Ticks(1);
+                Assert.That(plainBody.IsTouching(plainTarget.GetComponent<Collider2D>()), Is.True);
+            }
+            Assert.That(plainHits, Is.EqualTo(1));
+            Object.Destroy(plainConfig);
+        }
+
+        [UnityTest]
+        public IEnumerator BreakingContactRestartsTheBurnTimer()
+        {
+            Vector2 origin = new(42f, 24f);
+            MeleeBlade blade = CreateBlade(origin, 0);
+            Rigidbody2D sword = blade.GetComponent<Rigidbody2D>();
+            Hurtbox target = CreateTarget(origin + Vector2.right * 0.45f, HitRegion.Torso);
+            target.Body.bodyType = RigidbodyType2D.Kinematic;
+            var hits = new List<HitResult>();
+            target.Owner.Hit += hits.Add;
+
+            sword.linearVelocity = Vector2.right * 5f;
+            yield return Ticks(3);
+            Assert.That(hits.Count, Is.EqualTo(1));
+            for (int i = 0; i < 6; i++)
+            {
+                sword.linearVelocity = Vector2.right;
+                yield return Ticks(1);
+            }
+            Assert.That(hits.Count, Is.EqualTo(1));
+
+            sword.position = origin - Vector2.right * 2f;
+            sword.linearVelocity = Vector2.zero;
+            yield return Ticks(2);
+            Assert.That(sword.IsTouching(target.GetComponent<Collider2D>()), Is.False);
+
+            sword.position = origin + Vector2.right * 0.05f;
+            for (int i = 0; i < 7; i++)
+            {
+                sword.linearVelocity = Vector2.right;
+                yield return Ticks(1);
+            }
+            Assert.That(sword.IsTouching(target.GetComponent<Collider2D>()), Is.True);
+            Assert.That(hits.Count, Is.EqualTo(1), "分离前的接触时长不能带到重接触");
+
+            for (int i = 0; i < 7; i++)
+            {
+                sword.linearVelocity = Vector2.right;
+                yield return Ticks(1);
+            }
+            Assert.That(hits.Count, Is.EqualTo(2));
+            Assert.That(hits[1].Sustained, Is.True);
         }
 
         [UnityTest]
