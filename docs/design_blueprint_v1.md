@@ -1,0 +1,268 @@
+# 《Ragdoll Duel》初版产品设计规格与技术蓝图（v0.1 MVP）
+
+> [!NOTE]
+> 本文档为独立开发初版设计蓝图，目标是先以最小成本跑通**“安卓局域网双人物理火柴人对战”**完整闭环，再按模块化方式持续扩展武器、地图与玩法。
+
+---
+
+## 1. 产品定位与 MVP 范围
+
+### 1.1 基本信息
+- **项目代号（建议仓库名）**：`ragdoll-duel`（可按喜好调整）
+- **核心玩法**：2D 主动布娃娃（Active Ragdoll）物理武器对战 + 地形机关击杀
+- **目标平台**：Android（主力运行端，横屏） + macOS/Windows Unity Editor（本地双开联机调试）
+- **联机方式**：局域网（同 Wi-Fi / 手机个人热点），Host-Client 架构，**零云端服务器成本**
+- **开发引擎**：Unity 2022.3 LTS 或 Unity 6（`2D URP` 模板） + **Mirror** 联机框架
+
+### 1.2 v0.1 MVP 范围边界（严控首版工作量）
+
+| 维度 | v0.1 必须完成（In Scope） | 后续版本迭代（Out of Scope） |
+| :--- | :--- | :--- |
+| **对战模式** | 局域网 1v1 对战（三局两胜）、单机练习（玩家 vs 简易人机/木桩） | 2v2 混战、无尽生存波次、公网匹配排位 |
+| **角色系统** | 物理主动布娃娃火柴人、2 种配色区分（红/蓝） | 换装商城、自定义皮肤与拖尾 |
+| **武器数量** | **3 把**（覆盖近战、重击飞、远程弹道 3 类底层机制） | 20+ 武器图鉴、抓钩/传送门等复杂特种武器 |
+| **地图数量** | **3 张**（覆盖静态深渊、物理吊桥/岩浆、弹跳/移动平台） | 玩家内置可视化地图编辑器、随机事件地图 |
+| **局域网连接** | UDP 自动扫房 + 手动输入 IP 加入 + 选图/选武器准备 | 账号系统、好友列表、云存档、广告商业化 |
+
+---
+
+## 2. 核心玩法与数值规格
+
+### 2.1 操控方案设计
+由于是两台手机各自操作，单台设备只需服务一名玩家，比同屏双人宽松很多。初版推荐**“单摇杆整合移动与挥舞 + 右侧功能键”**方案（最还原《双人决斗》魔性甩武器的手感）：
+
+| 操作动作 | Android 触屏（横屏） | PC Editor 调试映射 |
+| :--- | :--- | :--- |
+| **移动 + 武器挥舞/瞄准** | 左侧虚拟大摇杆（推动方向同时驱动移动与持械手朝向） | `WASD` 或 `方向键` / 鼠标指向 |
+| **跳跃 / 空中起身** | 右侧【跳跃】大按钮 | `Space` |
+| **武器主动技能** | 右侧【技能】大按钮（带环形冷却遮罩） | `J` 或 鼠标左键 |
+
+> [!TIP]
+> 也可以在设置中预留“双摇杆模式”（左移动、右瞄准），但 v0.1 建议先锁定一种手感集中调优，避免物理控制参数翻倍。
+
+### 2.2 火柴人物理骨架与战斗规则
+
+1. **精简 2D 主动布娃娃骨架（9 刚体）**
+   - 组成：`Head`（头）、`Torso`（躯干）、`UpperArm_L/R`、`LowerArm_L/R`、`Leg_L/R`、`Weapon`（武器独立刚体挂载于主手）。
+   - 关节：全部使用 `HingeJoint2D` + 角度限位（Angle Limits），防止肢体反折鬼畜。
+   - 主动平衡：躯干与双腿挂载 `MuscleBalance` 脚本，每帧在 `FixedUpdate` 中根据目标站立角与当前角度差施加受限扭矩（PD 控制器）；受重击时临时将肌肉刚度降至 `20%` 持续 `0.3s`，制造自然踉跄与击飞。
+2. **伤害判定与防鬼畜规则**
+   - **最小有效速度阈值**：武器相对碰撞速度 `< 2.5 m/s` 时**不扣血**（杜绝武器贴在身上蹭血）。
+   - **部位伤害倍率**：头部 `1.5x`、躯干 `1.0x`、四肢 `0.7x`。
+   - **伤害计算公式**：
+     $$\text{Damage} = \text{BaseDamage} \times \text{PartMultiplier} \times \text{Clamp}\left(\frac{v_{\text{rel}}}{v_{\text{ref}}}, 0.4, 1.5\right)$$
+   - **受击无敌帧**：每个玩家对同一攻击源拥有 `0.18s` 独立伤害冷却，避免穿插卡帧瞬间秒杀。
+   - **击退与拼刀**：命中身体施加沿挥舞方向的冲量（Impulse）；双方武器碰撞体相撞触发**拼刀**（双向反冲 + 火花粒子 + 金属音效，不扣血）。
+   - **淘汰条件**：生命值（默认 `100 HP`）归零，或核心躯干触碰致命环境（深渊边界 / 岩浆）。死亡瞬间关闭全部肌肉平衡，切换为纯软布娃娃。
+
+### 2.3 v0.1 首发武器规格（ScriptableObject 配置）
+
+| 武器名称 | 类型 | 质量 / 挥速 | 基础伤害 | 击退系数 | 主动技能与冷却 | 验证的技术点 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **光剑（Light Blade）** | 均衡近战 | 轻 / 快 | 18 | 中 | **冲刺斩**（沿朝向短距突进，CD `5s`） | 基础近战挥舞、拖尾特效、突进冲量 |
+| **重锤（War Hammer）** | 重型击飞 | 重 / 慢 | 26 | 极强 | **震地冲击**（大范围击飞冲击波，CD `6s`） | 重武器配重平衡、范围 AOE 击退 |
+| **能量弓（Energy Bow）** | 远程弹道 | 轻 / 中 | 15（箭） | 弱 | **蓄力连射**（发射受重力影响的箭矢，CD `1.5s`） | 投射物生成、网络同步与销毁 |
+
+### 2.4 v0.1 首发地图规格（数据驱动 JSON）
+
+| 地图名称 | 核心布局 | 包含机关 | 验证的技术点 |
+| :--- | :--- | :--- | :--- |
+| **断崖神殿** | 中央平直主台 + 两侧小跳台 + 底部深渊 | 静态平台、斜坡、深渊秒杀线 | 基础地形碰撞、双人动态缩放相机 |
+| **熔岩吊桥** | 左右两座高台 + 中间铁链悬索桥 | `HingeJoint2D` 物理吊桥、定时缓慢上涨的岩浆 | 动态物理机关、全局环境杀进度同步 |
+| **弹跳工坊** | 上下双层浮台 + 两侧弹跳垫 | 弹性蹦床（施加固定向上冲量）、往返移动平台 | 运动学刚体平台（Kinematic）、弹射交互 |
+
+---
+
+## 3. 系统架构与核心模块设计
+
+### 3.1 总体分层架构
+
+```mermaid
+flowchart TD
+    subgraph UILayer["表现与交互层 (Client / Host)"]
+        UI["UI 系统 (大厅 / HUD / 结算)"]
+        Cam["动态追踪相机 (双人缩放 + 震屏)"]
+        FX["视听反馈 (音效 / 粒子 / 拖尾 / 顿帧)"]
+    end
+
+    subgraph CoreLayer["核心玩法层 (Host 权威演算)"]
+        Match["对局流程管理 (MatchManager)"]
+        Input["统一输入抽象 (触控 / 键盘)"]
+        Char["角色物理骨架 (Active Ragdoll)"]
+        Weapon["武器与技能系统"]
+        Combat["攻击判定与血量状态"]
+        Map["地图加载器与墙体/机关系统"]
+    end
+
+    subgraph NetLayer["联机通信层 (Mirror + KCP)"]
+        Disc["局域网发现 (UDP 广播 + IP 直连)"]
+        Sync["网络同步 (输入上传 / 刚体快照 / RPC 事件)"]
+    end
+
+    subgraph DataLayer["配置数据层"]
+        WConfig["WeaponConfig (ScriptableObject)"]
+        MConfig["MapData (JSON 地图文件)"]
+    end
+
+    Input --> Sync
+    Sync --> Match
+    Match --> Map
+    Match --> Char
+    Char --> Weapon
+    Weapon --> Combat
+    Combat --> FX
+    Combat --> Match
+    Char --> Cam
+    WConfig --> Weapon
+    MConfig --> Map
+    Disc --> Sync
+    Sync --> UI
+```
+
+### 3.2 Unity 2D 物理碰撞分层矩阵（Layer Collision Matrix）
+
+为了避免自伤和骨架卡死，项目初始化时必须严格配置以下 7 个 Physics 2D Layer：
+
+| Layer | Terrain | Hazard | P1_Body | P1_Weapon | P2_Body | P2_Weapon | Projectile |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Terrain（墙体/平台）** | - | - | 碰 | 碰 | 碰 | 碰 | 碰 |
+| **Hazard（岩浆/深渊）** | - | - | 触发 | - | 触发 | - | - |
+| **P1_Body（玩家1骨架）** | 碰 | 触发 | **不碰** | **不碰** | 碰 | 碰 | 碰（敌方） |
+| **P1_Weapon（玩家1武器）** | 碰 | - | **不碰** | **不碰** | 碰 | 碰（拼刀） | 碰 |
+| **P2_Body（玩家2骨架）** | 碰 | 触发 | 碰 | 碰 | **不碰** | **不碰** | 碰（敌方） |
+| **P2_Weapon（玩家2武器）** | 碰 | - | 碰 | 碰（拼刀） | **不碰** | **不碰** | 碰 |
+| **Projectile（箭矢等）** | 碰 | - | 碰（敌方） | 碰 | 碰（敌方） | 碰 | - |
+
+### 3.3 对局状态机（MatchManager）
+
+```mermaid
+stateDiagram-v2
+    [*] --> MainMenu
+    MainMenu --> Lobby : 进入局域网大厅
+    MainMenu --> LoadingMap : 进入单机练习
+    Lobby --> LoadingMap : 双方准备就绪并选定地图
+    LoadingMap --> Countdown : 地图与角色生成完毕
+    Countdown --> Fighting : 3-2-1 倒计时结束
+    Fighting --> RoundEnd : 一方死亡或掉落
+    RoundEnd --> LoadingMap : 未满胜场(重置本局)
+    RoundEnd --> MatchEnd : 达成三局两胜
+    MatchEnd --> Lobby : 返回房间选图换武器
+    MatchEnd --> LoadingMap : 再来一局
+    Fighting --> Lobby : 断线或房主终止
+```
+
+### 3.4 地图数据 JSON 规范（`MapData` 示例）
+
+所有地图由统一 `MapLoader` 在开局时读取 JSON 生成，Host 与 Client 按同一份地图 ID 各自构建静态地形，动态机关位置由 Host 同步：
+
+```json
+{
+  "mapId": "lava_bridge",
+  "displayName": "熔岩吊桥",
+  "gravityScale": 1.0,
+  "killY": -12.0,
+  "cameraBounds": { "minX": -18, "maxX": 18, "minY": -10, "maxY": 14 },
+  "spawnPoints": [
+    { "playerIndex": 0, "x": -7.5, "y": 3.0 },
+    { "playerIndex": 1, "x": 7.5, "y": 3.0 }
+  ],
+  "elements": [
+    { "type": "StaticPlatform", "x": -8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0 },
+    { "type": "StaticPlatform", "x": 8.0, "y": 0.0, "w": 6.0, "h": 1.2, "rot": 0 },
+    { "type": "RopeBridge", "startX": -5.0, "endX": 5.0, "y": 0.2, "segments": 8 },
+    { "type": "RisingLava", "startY": -9.0, "maxY": -1.5, "riseSpeed": 0.15, "delay": 10.0 }
+  ]
+}
+```
+
+---
+
+## 4. 安卓局域网联机通信规格（Mirror Host-Client）
+
+### 4.1 职责划分与同步策略
+- **权威端（Host 手机）**：以固定物理步长 `50Hz`（`FixedDeltaTime = 0.02s`）运行所有物理、攻击判定、血量与机关逻辑。
+- **表现端（Client 手机）**：本地关闭物理伤害判定与布娃娃自主演算（将同步骨架设为受控/插值驱动），只上传操作输入并平滑渲染 Host 发来的状态。
+
+```mermaid
+sequenceDiagram
+    participant C as Client (加入方手机)
+    participant H as Host (房主手机 / 权威物理)
+
+    Note over C,H: 1. 房间发现阶段 (UDP 47777)
+    H-->>C: 局域网广播房间名、IP 与端口(7777)
+    C->>H: 发起 KCP 连接 (自动发现或手动输入 IP)
+    H-->>C: 连接成功，同步大厅选图/武器状态
+
+    Note over C,H: 2. 对战同步阶段 (30Hz 同步)
+    loop 每帧 / 固定间隔
+        C->>H: Command: PlayerInput(moveX, aimAngle, jump, skill)
+        H->>H: 合并双方输入 -> 50Hz Physics2D 演算 -> 碰撞与扣血判定
+        H-->>C: State Snapshot: 双方骨架坐标/角度 + 武器状态 + 动态机关
+    end
+
+    Note over C,H: 3. 瞬时事件触发
+    H-->>C: ClientRpc: OnHit(pos, dmg, isHeadshot) -> 播放顿帧/火花/音效
+    H-->>C: ClientRpc: OnRoundEnd(winnerId, score) -> 弹出回合结算
+```
+
+### 4.2 带宽与流畅度优化要点
+- **极简输入包**：Client 每次仅发送约 `12~16 Bytes`（摇杆 `Vector2` + 按键位掩码 `byte`）。
+- **骨架精简同步**：只同步躯干坐标 `(x, y)` + 各关节局部旋转角（压缩为 `short` 定点角度），单人单帧快照控制在 `40 Bytes` 以内，30Hz 下总带宽不到 `3 KB/s`，局域网零压力。
+- **安卓网络防坑**：
+  - 权限配置：`INTERNET`、`ACCESS_WIFI_STATE`、`ACCESS_NETWORK_STATE`、`CHANGE_WIFI_MULTICAST_STATE`。
+  - 必留**手动输入 IP** 入口（防部分安卓 ROM 拦截 UDP 广播或学校 Wi-Fi 隔离；热点直连时 IP 通常固定为 `192.168.43.1` 或 `192.168.137.1`）。
+  - 断线检测：超时 `5s` 无心跳自动终止对局并提示退回大厅。
+
+---
+
+## 5. UI 页面流转规划
+
+```mermaid
+flowchart LR
+    A["主界面 (MainMenu)"] --> B["局域网大厅 (创建/扫房/输IP)"]
+    A --> E["单机练习选装"]
+    B --> C["战前准备房 (选地图 / 选武器 / 准备)"]
+    C --> D["对战界面 (HUD: 血条/比分/Ping/摇杆/技能)"]
+    E --> D
+    D --> F["结算弹窗 (再来一局 / 返回房间)"]
+    F --> C
+    F --> D
+```
+
+---
+
+## 6. 工程目录规范与开发里程碑
+
+### 6.1 推荐工程结构
+```text
+Assets/_Game/
+├── Scenes/
+│   ├── MainMenu.unity
+│   ├── Lobby.unity
+│   └── Battle.unity
+├── Scripts/
+│   ├── Core/        # MatchManager, GameConstants, PoolManager
+│   ├── Input/       # IPlayerInput, MobileJoystickInput, KeyboardInput
+│   ├── Ragdoll/     # RagdollController, MuscleBalance, LimbCollision
+│   ├── Combat/      # WeaponBase, MeleeWeapon, BowWeapon, HealthComponent
+│   ├── Map/         # MapData, MapLoader, MovingPlatform, BouncePad, RisingLava
+│   ├── Network/     # DuelNetworkManager, LanDiscovery, NetworkPlayerSync
+│   └── UI/          # LobbyUI, BattleHUD, VirtualJoystick, ResultModal
+├── ScriptableObjects/
+│   └── Weapons/     # LightBlade.asset, WarHammer.asset, EnergyBow.asset
+├── Prefabs/
+│   ├── Characters/
+│   ├── Weapons/
+│   └── MapElements/
+└── Resources/
+    └── Maps/        # classic_cliff.json, lava_bridge.json, bounce_arena.json
+```
+
+### 6.2 分阶段实施路线与验收标准
+
+| 阶段 | 核心目标 | 验收标准（Definition of Done） |
+| :--- | :--- | :--- |
+| **M1：核心手感原型** | 搭建火柴人主动布娃娃 + 单机双控/木桩 + 光剑攻击判定 | 火柴人能稳定站立行走不炸飞；挥刀有速度门槛、无连续鬼畜扣血；有基础命中反馈 |
+| **M2：地图与武器扩充** | 完成 `MapLoader` + 3 张 JSON 地图 + 3 把首发武器 + 动态相机 | 切换 JSON 即可生成 3 张不同地图；吊桥/岩浆/蹦床生效；光剑/重锤/弓箭技能正常 |
+| **M3：Mirror 局域网联机** | 接入 Mirror + UDP 扫房/IP 加入 + Host-Client 状态同步 | Mac 本地双开（Editor + 打包端）完成完整三局两胜局域网对战，无明显瞬移与不同步 |
+| **M4：安卓打包与真机打磨** | 导出 Android APK（IL2CPP + ARM64）+ 触屏摇杆适配 + 音效粒子 | 两台安卓手机通过个人热点成功发现房间并流畅联机，60 FPS 稳定运行 |

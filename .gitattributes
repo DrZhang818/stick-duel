@@ -1,0 +1,32 @@
+# Default line endings
+* text=auto eol=lf
+
+# Unity YAML files (enable Smart Merge where configured)
+*.unity binary merge=unityyamlmerge
+*.prefab binary merge=unityyamlmerge
+*.asset binary merge=unityyamlmerge
+*.mat binary merge=unityyamlmerge
+*.controller binary merge=unityyamlmerge
+*.anim binary merge=unityyamlmerge
+*.physicsMaterial2D binary merge=unityyamlmerge
+*.meta text eol=lf
+
+# Code & data files
+*.cs text diff=csharp eol=lf
+*.asmdef text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+*.md text eol=lf
+*.shader text eol=lf
+*.hlsl text eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.psd binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.ttf binary
+*.otf binary
