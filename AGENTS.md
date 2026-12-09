@@ -18,7 +18,7 @@
 ## 技术与架构约束
 
 - **引擎与目标平台**：Unity 2022.3 LTS 或 Unity 6（`2D URP` 模板）、C#、Mirror（KCP 传输 + UDP 局域网发现）；主力运行端为 Android（横屏，IL2CPP + ARM64），调试端为 macOS / Windows Unity Editor。
-- **操控方案（v0.1 锁定）**：采用原版**单摇杆方案**——左侧虚拟大摇杆同时驱动移动与持械手挥舞/瞄准，右侧提供【跳跃】与【武器技能】按钮；PC Editor 调试映射为 `WASD`/方向键、`Space`、`J`/鼠标左键。
+- **操控方案（v0.1 锁定）**：Android 横屏使用左右两个同样大小和样式的轮盘。左轮盘横向控制移动，上划蓄力跳跃，下划蓄力防御；右轮盘拖动控制持械手方向，双击触发武器技能。Unity Editor 键鼠映射见 `docs/m1_core_feel_plan.md`。
 - **分层与依赖方向**：
   - 表现与交互层（`UI/`、动态相机、视听反馈）依赖核心玩法层与网络事件，不反向把玩法判定写进 UI。
   - 核心玩法层（`Core/`、`Input/`、`Ragdoll/`、`Combat/`、`Map/`）由 Host 权威演算，通过统一 `IPlayerInput` 与配置数据层解耦。
@@ -44,12 +44,12 @@
 ```text
 chore(repo): initialize project directory skeleton and docs
 feat(ragdoll): implement 9-body active ragdoll balance controller
-feat(input): add single-joystick mobile and keyboard input adapters
+feat(input): add dual-stick touch and keyboard input adapters
 feat(combat): enforce velocity threshold and hit invulnerability window
 feat(map): load JSON arena definitions via MapLoader
 feat(net): sync compact ragdoll snapshots over Mirror KCP
 fix(physics): prevent self-collision between weapon and torso layers
-docs(blueprint): clarify single-joystick control and layer matrix rules
+docs(blueprint): clarify dual-stick control and layer matrix rules
 ```
 
 常用 scope：`repo`、`core`、`input`、`ragdoll`、`combat`、`map`、`net`、`ui`、`editor`、`docs`、`assets`。

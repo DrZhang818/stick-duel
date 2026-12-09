@@ -29,16 +29,17 @@
 ## 2. 核心玩法与数值规格
 
 ### 2.1 操控方案设计
-由于是两台手机各自操作，单台设备只需服务一名玩家，比同屏双人宽松很多。初版推荐**“单摇杆整合移动与挥舞 + 右侧功能键”**方案（最还原《双人决斗》魔性甩武器的手感）：
+Android 横屏的左右下方各放一个轮盘，尺寸与样式一致，两只拇指可以同时操作。
 
-| 操作动作 | Android 触屏（横屏） | PC Editor 调试映射 |
-| :--- | :--- | :--- |
-| **移动 + 武器挥舞/瞄准** | 左侧虚拟大摇杆（推动方向同时驱动移动与持械手朝向） | `WASD` 或 `方向键` / 鼠标指向 |
-| **跳跃 / 空中起身** | 右侧【跳跃】大按钮 | `Space` |
-| **武器主动技能** | 右侧【技能】大按钮（带环形冷却遮罩） | `J` 或 鼠标左键 |
+| 轮盘 | 手势 | 行为 |
+| --- | --- | --- |
+| 左 | 横向拖动 | 控制水平移动速度。 |
+| 左 | 上划后按住 | 蓄力跳跃，松手时起跳，蓄力影响跳跃力度。 |
+| 左 | 下划后按住 | 蓄力防御，松手时进入短暂防御，蓄力影响防御窗口。 |
+| 右 | 拖动 | 控制持械手的目标方向，武器受关节和惯性约束。 |
+| 右 | 快速双击 | 触发武器主动技能。双击时沿用最近一次手臂目标方向，定向技能以出招当时的物理朝向为准。 |
 
-> [!TIP]
-> 也可以在设置中预留“双摇杆模式”（左移动、右瞄准），但 v0.1 建议先锁定一种手感集中调优，避免物理控制参数翻倍。
+两个轮盘分别追踪各自的触点。技能的冷却和方向由核心玩法层处理，右轮盘可显示冷却进度。键鼠映射和手势在 Editor 中的验收方法见 [M1 核心手感原型计划](m1_core_feel_plan.md)。
 
 ### 2.2 火柴人物理骨架与战斗规则
 
@@ -52,6 +53,7 @@
    - **伤害计算公式**：
      $$\text{Damage} = \text{BaseDamage} \times \text{PartMultiplier} \times \text{Clamp}\left(\frac{v_{\text{rel}}}{v_{\text{ref}}}, 0.4, 1.5\right)$$
    - **受击无敌帧**：每个玩家对同一攻击源拥有 `0.18s` 独立伤害冷却，避免穿插卡帧瞬间秒杀。
+   - **蓄力防御**：左轮盘下划蓄力，松手开启防御窗口。进入窗口的有效身体命中按配置降低伤害和击退，仍触发受击反馈与同源冷却。
    - **击退与拼刀**：命中身体施加沿挥舞方向的冲量（Impulse）；双方武器碰撞体相撞触发**拼刀**（双向反冲 + 火花粒子 + 金属音效，不扣血）。
    - **淘汰条件**：生命值（默认 `100 HP`）归零，或核心躯干触碰致命环境（深渊边界 / 岩浆）。死亡瞬间关闭全部肌肉平衡，切换为纯软布娃娃。
 
@@ -195,7 +197,7 @@ sequenceDiagram
 
     Note over C,H: 2. 对战同步阶段 (30Hz 同步)
     loop 每帧 / 固定间隔
-        C->>H: Command: PlayerInput(moveX, aimAngle, jump, skill)
+        C->>H: 双轮盘方向与跳跃、防御、技能请求
         H->>H: 合并双方输入 -> 50Hz Physics2D 演算 -> 碰撞与扣血判定
         H-->>C: State Snapshot: 双方骨架坐标/角度 + 武器状态 + 动态机关
     end
@@ -206,7 +208,7 @@ sequenceDiagram
 ```
 
 ### 4.2 带宽与流畅度优化要点
-- **极简输入包**：Client 每次仅发送约 `12~16 Bytes`（摇杆 `Vector2` + 按键位掩码 `byte`）。
+- **极简输入包**：目标为每包约 `12–16 Bytes`，包含量化后的双轮盘方向和手势边沿。Host 按物理步计算蓄力时长与动作结果。
 - **骨架精简同步**：只同步躯干坐标 `(x, y)` + 各关节局部旋转角（压缩为 `short` 定点角度），单人单帧快照控制在 `40 Bytes` 以内，30Hz 下总带宽不到 `3 KB/s`，局域网零压力。
 - **安卓网络防坑**：
   - 权限配置：`INTERNET`、`ACCESS_WIFI_STATE`、`ACCESS_NETWORK_STATE`、`CHANGE_WIFI_MULTICAST_STATE`。
@@ -222,7 +224,7 @@ flowchart LR
     A["主界面 (MainMenu)"] --> B["局域网大厅 (创建/扫房/输IP)"]
     A --> E["单机练习选装"]
     B --> C["战前准备房 (选地图 / 选武器 / 准备)"]
-    C --> D["对战界面 (HUD: 血条/比分/Ping/摇杆/技能)"]
+    C --> D["对战界面 (HUD: 血条、比分、Ping、双轮盘)"]
     E --> D
     D --> F["结算弹窗 (再来一局 / 返回房间)"]
     F --> C
@@ -247,7 +249,7 @@ Assets/_Game/
 │   ├── Combat/      # WeaponBase, MeleeWeapon, BowWeapon, HealthComponent
 │   ├── Map/         # MapData, MapLoader, MovingPlatform, BouncePad, RisingLava
 │   ├── Network/     # DuelNetworkManager, LanDiscovery, NetworkPlayerSync
-│   └── UI/          # LobbyUI, BattleHUD, VirtualJoystick, ResultModal
+        │   └── UI/          # LobbyUI, BattleHUD, VirtualJoystick, ResultModal
 ├── ScriptableObjects/
 │   └── Weapons/     # LightBlade.asset, WarHammer.asset, EnergyBow.asset
 ├── Prefabs/
@@ -262,7 +264,7 @@ Assets/_Game/
 
 | 阶段 | 核心目标 | 验收标准（Definition of Done） |
 | :--- | :--- | :--- |
-| **M1：核心手感原型** | 搭建火柴人主动布娃娃 + 单机双控/木桩 + 光剑攻击判定 | 火柴人能稳定站立行走不炸飞；挥刀有速度门槛、无连续鬼畜扣血；有基础命中反馈 |
+| **M1：核心手感原型** | 主动布娃娃、双轮盘、蓄力跳跃与防御、木桩与本地双控、光剑攻击判定 | 角色能稳定站立行走，走位与挥武器可同时控制，蓄力有效且反馈明确，速度门槛与同源冷却生效 |
 | **M2：地图与武器扩充** | 完成 `MapLoader` + 3 张 JSON 地图 + 3 把首发武器 + 动态相机 | 切换 JSON 即可生成 3 张不同地图；吊桥/岩浆/蹦床生效；光剑/重锤/弓箭技能正常 |
 | **M3：Mirror 局域网联机** | 接入 Mirror + UDP 扫房/IP 加入 + Host-Client 状态同步 | Mac 本地双开（Editor + 打包端）完成完整三局两胜局域网对战，无明显瞬移与不同步 |
 | **M4：安卓打包与真机打磨** | 导出 Android APK（IL2CPP + ARM64）+ 触屏摇杆适配 + 音效粒子 | 两台安卓手机通过个人热点成功发现房间并流畅联机，60 FPS 稳定运行 |
