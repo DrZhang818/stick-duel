@@ -1,0 +1,7 @@
+{
+    "name": "StickDuel.M1.PlayModeTests",
+    "rootNamespace": "StickDuel.Tests",
+    "references": ["StickDuel"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

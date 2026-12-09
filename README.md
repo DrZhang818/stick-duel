@@ -4,7 +4,7 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 
 ## 当前状态
 
-仓库已有目录骨架、工程文档及首批配置数据。**Unity 工程尚未初始化。** 游戏场景、角色与战斗、地图实例化、联机和 Android 安装包均在路线图中。
+M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持站桩、双人键鼠调试、蓄力跳跃与防御、光剑命中和拼刀。双轮盘、正式试玩场景和视听反馈按 M1 分工接入。
 
 ## v0.1 玩法
 
@@ -14,7 +14,7 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 
 ## 技术栈与开发环境
 
-- Unity 2022.3 LTS 或 Unity 6，使用 2D URP 模板与 C#。
+- 本工程锁定 Unity 6.3 LTS `6000.3.30f1`，使用 2D URP 与 C#。
 - macOS 或 Windows Unity Editor 用于调试。联机计划接入 Mirror，使用 KCP 传输和 UDP 房间发现。
 - Android 打包阶段使用 Android Build Support，目标为横屏、IL2CPP 和 ARM64。
 
@@ -24,6 +24,15 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 git clone https://github.com/DrZhang818/stick-duel.git
 cd stick-duel
 ```
+
+在 Unity Hub 添加仓库根目录，打开 [M1PhysicsLab.unity](Assets/_Game/Scenes/M1PhysicsLab.unity) 并进入 Play Mode。默认是站桩模式，`Tab` 切换本地双控，`R` 重置。
+
+| 玩家 | 移动 | 蓄力跳跃 / 防御 | 持械方向 |
+| --- | --- | --- | --- |
+| P1 | `A` / `D` | 按住并松开 `W` / `S` | 左键按住并移动鼠标 |
+| P2（双控） | `←` / `→` | 按住并松开 `↑` / `↓` | `IJKL` |
+
+在 Unity 的 **Window → General → Test Runner** 选择 **PlayMode**，运行 `StickDuel.M1.PlayModeTests`。实测结果见 [M1 进度](docs/m1_progress.md)。
 
 ## 目录结构
 
@@ -35,7 +44,10 @@ stick-duel/
 ├── docs/
 │   ├── design_blueprint_v1.md      # v0.1 设计蓝图
 │   ├── m1_core_feel_plan.md        # M1 计划与 Editor 验收条件
+│   ├── m1_progress.md              # M1 实测记录
 │   └── development_modules.md     # 双人开发分工
+├── Packages/                      # Unity 依赖与版本锁定
+├── ProjectSettings/               # Editor、URP 与 Physics2D 配置
 └── Assets/
     ├── Plugins/
     │   └── Android/               # Android 插件与权限
@@ -73,7 +85,7 @@ stick-duel/
 
 ## 原型素材
 
-首批素材用于本地 M1 试玩，从本地压缩包取用。下表记录本地工作区中的素材路径。克隆公开仓库后可用几何图形和本地音效占位。素材的场景引用和 Editor 导入验证随工程初始化进行。
+固定测试场景使用随工程提供的几何角色和光剑外观。下表记录供本地视听接入使用的素材路径。
 
 | 用途 | 文件 |
 | --- | --- |
@@ -93,6 +105,7 @@ stick-duel/
 
 - [v0.1 设计蓝图](docs/design_blueprint_v1.md)
 - [M1 核心手感原型计划](docs/m1_core_feel_plan.md)
+- [M1 进度与实测](docs/m1_progress.md)
 - [双人开发分工](docs/development_modules.md)
 - [项目工程约定](AGENTS.md)
 
