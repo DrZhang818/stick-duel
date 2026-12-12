@@ -4,7 +4,7 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 
 ## 当前状态
 
-M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持站桩、双人键鼠调试、蓄力跳跃与防御、光剑冲击与持续灼烧，以及拼刀。双轮盘、正式试玩场景和视听反馈按 M1 分工接入。
+M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持双轮盘、站桩、双人键鼠调试、蓄力跳跃与防御、光剑冲击与持续灼烧，以及拼刀。M1 双击只提交技能请求，主动技能由 M2 实现。Android 双指实机手感待 M4 验收。
 
 ## v0.1 玩法
 
@@ -27,12 +27,27 @@ cd stick-duel
 
 在 Unity Hub 添加仓库根目录，打开 [M1PhysicsLab.unity](Assets/_Game/Scenes/M1PhysicsLab.unity) 并进入 Play Mode。默认是站桩模式，`Tab` 切换本地双控，`R` 重置。
 
-| 玩家 | 移动 | 蓄力跳跃 / 防御 | 持械方向 |
-| --- | --- | --- | --- |
-| P1 | `A` / `D` | 按住并松开 `W` / `S` | 左键按住并移动鼠标 |
-| P2（双控） | `←` / `→` | 按住并松开 `↑` / `↓` | `IJKL` |
+### 双轮盘与键鼠
 
-在 Unity 的 **Window → General → Test Runner** 选择 **PlayMode**，运行 `StickDuel.M1.PlayModeTests`。实测结果见 [M1 进度](docs/m1_progress.md)。
+横屏时两个轮盘位于安全区下方，分别跟踪触点。左轮盘横推移动，上划或下划后按住可分别蓄力跳跃或防御。金色进度环显示蓄力，松手执行，拖回中心取消。右轮盘拖动瞄准，松手保留方向，快速轻点中心两次提交一次技能请求。手机端点底部的 `Reset` 重置。
+
+Editor 中可用鼠标左键在任一轮盘模拟触摸。要同时操作两侧，可用键盘控制左侧、鼠标拖动右侧。
+
+| 玩家 | 移动 | 蓄力跳跃 / 防御 | 持械方向 | 技能请求 |
+| --- | --- | --- | --- | --- |
+| P1 | `A` / `D` | 按住并松开 `W` / `S` | 在右轮盘内拖动 | 双击右轮盘中心 |
+| P2（双控） | `←` / `→` | 按住并松开 `↑` / `↓` | `IJKL` | 双击 `U` |
+
+### 自动化测试
+
+[Stick Duel CI](https://github.com/DrZhang818/stick-duel/actions/workflows/ci.yml) 在推送到 `main`、提交 PR 或手动触发时检查 Unity 资源与 GUID、解析 JSON 和程序集定义，用 .NET 10 运行与 Unity 共用的手势测试。可在仓库根目录复现。
+
+```sh
+python3 .github/ci/check_assets.py
+dotnet test .github/ci/Input.Tests.csproj --configuration Release
+```
+
+场景、物理和完整输入接线由本地 Unity Editor 验证。在 Unity 的 **Window → General → Test Runner** 选择 **PlayMode**，运行 `StickDuel.M1.PlayModeTests`。实测结果见 [M1 进度](docs/m1_progress.md)。
 
 ## 目录结构
 
@@ -55,7 +70,7 @@ stick-duel/
         ├── Scenes/                # 场景
         ├── Scripts/
         │   ├── Core/              # 场景编排、控制模式与重置
-        │   ├── Input/             # 键鼠适配与统一输入协议
+        │   ├── Input/             # 触屏双轮盘、键鼠与统一输入协议
         │   ├── Ragdoll/           # 骨架、地面支撑、步态与关节驱动
         │   ├── Combat/            # 武器接触、灼烧、命中与生命值
         │   ├── Map/               # 地图数据读取与校验

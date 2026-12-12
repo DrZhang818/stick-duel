@@ -78,3 +78,8 @@ Thumbs.db
 .vscode/
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Handwritten CI project for the shared input tests
+!/.github/ci/Input.Tests.csproj
+/.github/ci/bin/
+/.github/ci/obj/

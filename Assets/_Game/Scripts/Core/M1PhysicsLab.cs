@@ -11,13 +11,14 @@ namespace StickDuel.Core
         [SerializeField] private RagdollController playerTwo;
         [SerializeField] private Camera arenaCamera;
 
-        private readonly KeyboardPlayerInput _one = KeyboardPlayerInput.CreatePlayerOne();
-        private readonly KeyboardPlayerInput _two = KeyboardPlayerInput.CreatePlayerTwo();
-        private bool _keyboardEnabled = true;
+        private readonly LocalPlayerInput _one = new(useSticks: true);
+        private readonly LocalPlayerInput _two = new(useSticks: false);
+        private bool _localInputEnabled = true;
 
         public RagdollController PlayerOne => playerOne;
         public RagdollController PlayerTwo => playerTwo;
         public Camera ArenaCamera => arenaCamera;
+        public DualStickState Sticks => _localInputEnabled ? _one.Sticks : null;
         public bool DualControl { get; private set; }
         public event Action FightersReset;
 
@@ -32,57 +33,67 @@ namespace StickDuel.Core
         {
             playerOne.AssignPlayer(0, Vector2.right);
             playerTwo.AssignPlayer(1, Vector2.left);
-            ConfigureKeyboard(false);
+            ConfigureLocalInput(false);
+            _one.UpdateLayout();
         }
 
         public void SetInputSources(IPlayerInput first, IPlayerInput second)
         {
-            _keyboardEnabled = false;
+            _localInputEnabled = false;
             playerOne.InputSource = first;
             playerTwo.InputSource = second;
         }
 
-        public void ConfigureKeyboard(bool dualControl)
+        public void ConfigureLocalInput(bool dualControl)
         {
-            _keyboardEnabled = true;
+            _localInputEnabled = true;
             DualControl = dualControl;
-            _one.Clear();
-            _two.Clear();
+            CancelInput(resetAim: true);
             playerOne.InputSource = _one;
             playerTwo.InputSource = dualControl ? _two : null;
         }
 
         private void Update()
         {
-            if (!_keyboardEnabled)
+            if (!_localInputEnabled)
                 return;
 
-            if (KeyboardPlayerInput.ToggleModePressed)
+            if (LocalPlayerInput.ToggleModePressed)
             {
-                ConfigureKeyboard(!DualControl);
+                ConfigureLocalInput(!DualControl);
                 ResetFighters();
             }
-            if (KeyboardPlayerInput.ResetPressed)
+            if (LocalPlayerInput.ResetPressed)
                 ResetFighters();
 
-            _one.Sample(arenaCamera, playerOne.Torso.position);
+            _one.Sample();
             if (DualControl)
-                _two.Sample(arenaCamera, playerTwo.Torso.position);
+                _two.Sample();
         }
 
         private void OnApplicationFocus(bool focused)
         {
-            if (focused)
-                return;
+            if (!focused)
+                CancelInput();
+        }
 
-            _one.CancelCharge();
-            _two.CancelCharge();
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused)
+                CancelInput();
+        }
+
+        private void OnDisable() => CancelInput();
+
+        private void CancelInput(bool resetAim = false)
+        {
+            _one.Cancel(resetAim);
+            _two.Cancel(resetAim);
         }
 
         public void ResetFighters()
         {
-            _one.Clear();
-            _two.Clear();
+            CancelInput(resetAim: true);
             playerOne.ResetPose();
             playerTwo.ResetPose();
             Physics2D.SyncTransforms();

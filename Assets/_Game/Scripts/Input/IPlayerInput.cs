@@ -2,15 +2,6 @@ using UnityEngine;
 
 namespace StickDuel.Input
 {
-    public enum PlayerInputEdge
-    {
-        BeginJump,
-        BeginGuard,
-        ReleaseCharge,
-        CancelCharge,
-        RequestSkill
-    }
-
     public interface IPlayerInput
     {
         float Movement { get; }

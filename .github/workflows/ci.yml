@@ -1,0 +1,31 @@
+name: Stick Duel CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Unity assets and dual-stick tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check Unity asset metadata and JSON
+        run: python3 .github/ci/check_assets.py
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run shared NUnit gesture tests
+        run: dotnet test .github/ci/Input.Tests.csproj --configuration Release --logger "console;verbosity=normal"
