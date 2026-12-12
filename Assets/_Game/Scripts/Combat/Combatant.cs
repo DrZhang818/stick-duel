@@ -42,6 +42,7 @@ namespace StickDuel.Combat
         public const float GuardImpulseScale = 0.45f;
 
         private readonly Dictionary<Object, double> _lastHit = new();
+        private float _bounceRemaining;
         private float _guardRemaining;
         private float _staggerRemaining;
 
@@ -55,6 +56,7 @@ namespace StickDuel.Combat
 
         public void AdvanceTimers(float dt)
         {
+            _bounceRemaining = Mathf.Max(0f, _bounceRemaining - dt);
             _guardRemaining = Mathf.Max(0f, _guardRemaining - dt);
             _staggerRemaining = Mathf.Max(0f, _staggerRemaining - dt);
         }
@@ -129,8 +131,38 @@ namespace StickDuel.Combat
             }
         }
 
+        public void Eliminate()
+        {
+            if (!IsAlive)
+                return;
+            Health = _guardRemaining = 0f;
+            Eliminated?.Invoke();
+        }
+
+        public bool TryBounce(Vector2 impulse)
+        {
+            // 多个肢体在同一步着地只弹一次。
+            if (!IsAlive || _bounceRemaining > 0)
+                return false;
+            _bounceRemaining = 0.25f;
+            Push(impulse);
+            return true;
+        }
+
+        public void Push(Vector2 impulse)
+        {
+            // 依质量分摊总冲量，避免把铰链的一端单独弹飞。
+            Rigidbody2D[] parts = GetComponentsInChildren<Rigidbody2D>();
+            float total = 0;
+            foreach (var part in parts)
+                total += part.mass;
+            foreach (var part in parts)
+                part.AddForce(impulse * (part.mass / total), ForceMode2D.Impulse);
+        }
+
         public void ResetState()
         {
+            _bounceRemaining = 0;
             _lastHit.Clear();
             Health = MaximumHealth;
             _guardRemaining = 0f;

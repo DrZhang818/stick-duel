@@ -20,12 +20,14 @@ MonoBehaviour:
   baseDamage: 26
   referenceHitSpeed: 5
   knockbackImpulse: 5.5
+  hitboxSize: {x: 0.41, y: 0.61}
+  hitboxCenter: {x: 0.86, y: 0}
   skill:
     kind: 1
     cooldownSeconds: 6
     dashImpulse: 0
     shockwaveRadius: 2.5
-    shockwaveImpulse: 7.5
+    shockwaveImpulse: 64
     chargeSeconds: 0
     burstCount: 0
     burstIntervalSeconds: 0
