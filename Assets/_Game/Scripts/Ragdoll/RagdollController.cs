@@ -9,8 +9,10 @@ namespace StickDuel.Ragdoll
     public sealed class RagdollController : MonoBehaviour
     {
         [SerializeField] private Rigidbody2D torso;
-        [SerializeField] private Rigidbody2D leftLeg;
-        [SerializeField] private Rigidbody2D rightLeg;
+        [SerializeField] private Rigidbody2D leftThigh;
+        [SerializeField] private Rigidbody2D leftShin;
+        [SerializeField] private Rigidbody2D rightThigh;
+        [SerializeField] private Rigidbody2D rightShin;
         [SerializeField] private Rigidbody2D upperHand;
         [SerializeField] private Rigidbody2D lowerHand;
         [SerializeField] private MeleeBlade blade;
@@ -57,8 +59,8 @@ namespace StickDuel.Ragdoll
                 mass += _parts[i].mass;
             }
 
-            _ground = new GroundSupport(leftLeg.GetComponent<Collider2D>(), rightLeg.GetComponent<Collider2D>());
-            _locomotion = new RagdollLocomotion(torso, leftLeg, rightLeg,
+            _ground = new GroundSupport(leftShin.GetComponent<Collider2D>(), rightShin.GetComponent<Collider2D>());
+            _locomotion = new RagdollLocomotion(torso, leftThigh, leftShin, rightThigh, rightShin,
                                                FindPart("Upper Arm L"), FindPart("Lower Arm L"), mass);
             _aim = _initialAim;
         }
@@ -74,12 +76,15 @@ namespace StickDuel.Ragdoll
             _locomotion?.ReleaseMaterials();
         }
 
-        public void ConfigureRig(Rigidbody2D torsoBody, Rigidbody2D leftLegBody, Rigidbody2D rightLegBody,
+        public void ConfigureRig(Rigidbody2D torsoBody, Rigidbody2D leftThighBody, Rigidbody2D leftShinBody,
+                                 Rigidbody2D rightThighBody, Rigidbody2D rightShinBody,
                                  Rigidbody2D upperHandBody, Rigidbody2D lowerHandBody, MeleeBlade weapon)
         {
             torso = torsoBody;
-            leftLeg = leftLegBody;
-            rightLeg = rightLegBody;
+            leftThigh = leftThighBody;
+            leftShin = leftShinBody;
+            rightThigh = rightThighBody;
+            rightShin = rightShinBody;
             upperHand = upperHandBody;
             lowerHand = lowerHandBody;
             blade = weapon;
@@ -192,10 +197,17 @@ namespace StickDuel.Ragdoll
         private void AimWeapon(float strength)
         {
             float aimAngle = Mathf.Atan2(_aim.y, _aim.x) * Mathf.Rad2Deg;
+            float horizontal = _aim.x;
+            // 水平突然反向时，肩、肘各自取最短转角会向相反方向转。先一起向上转过死点。
+            if (Mathf.Abs(horizontal) > 0.95f && horizontal * Mathf.Cos(upperHand.rotation * Mathf.Deg2Rad) < -0.65f)
+            {
+                aimAngle = 90f;
+                horizontal = 0f;
+            }
             float swingSpeed = blade.Config.SwingDegreesPerSecond;
-            // 肩、肘和手腕承载下游肢体，控制增益要考虑这些部位的惯量。
-            JointDrive.HoldAngle(upperHand, aimAngle - 16f, swingSpeed, 16f * strength, 0.13f);
-            JointDrive.HoldAngle(lowerHand, aimAngle + 5f, swingSpeed, 9f * strength, 0.07f);
+            // 左右平举时肘部都自然下垂，经过正上或正下方时弯曲量连续过零。
+            JointDrive.HoldAngle(upperHand, aimAngle - 16f * horizontal, swingSpeed, 16f * strength, 0.13f);
+            JointDrive.HoldAngle(lowerHand, aimAngle + 5f * horizontal, swingSpeed, 9f * strength, 0.07f);
             JointDrive.HoldAngle(_bladeBody, aimAngle, swingSpeed, 9f * strength, 0.06f);
         }
 
