@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/_Game/Scenes/Battle.unity
+    guid: 37b63ea1944146cd8245860d3404dae2
+  - enabled: 1
     path: Assets/_Game/Scenes/M1PhysicsLab.unity
     guid: 236a061222d8741a78b7fae9ad4f747f
   m_configObjects: {}

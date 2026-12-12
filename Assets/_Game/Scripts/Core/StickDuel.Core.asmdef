@@ -3,6 +3,8 @@
     "rootNamespace": "StickDuel.Core",
     "references": [
         "StickDuel.Input",
-        "StickDuel.Ragdoll"
+        "StickDuel.Ragdoll",
+        "StickDuel.Combat",
+        "StickDuel.Map"
     ]
 }

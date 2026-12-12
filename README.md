@@ -4,7 +4,9 @@ Stick Duel 是一款正在开发的 2D 主动布娃娃（Active Ragdoll）火柴
 
 ## 当前状态
 
-M1 已有可运行的 Unity 2D URP 物理原型。固定测试场景支持双轮盘、站桩、双人键鼠调试、蓄力跳跃与防御、光剑冲击与持续灼烧，以及拼刀。M1 双击只提交技能请求，主动技能由 M2 实现。Android 双指实机手感待 M4 验收。
+[Battle](Assets/_Game/Scenes/Battle.unity) 支持单人练习和同机双人对战。选好地图和两人的武器即可开局，回合自动重开并累计比分。三张地图、三种武器技能及动态镜头的实测见 [M2 进度](docs/m2_progress.md)。局域网对战与 Android 真机打磨分别安排在 M3 和 M4。
+
+![Battle 选装界面](docs/previews/loadout.png)
 
 ## v0.1 玩法
 
@@ -25,11 +27,13 @@ git clone https://github.com/DrZhang818/stick-duel.git
 cd stick-duel
 ```
 
-在 Unity Hub 添加仓库根目录，打开 [M1PhysicsLab.unity](Assets/_Game/Scenes/M1PhysicsLab.unity) 并进入 Play Mode。默认是站桩模式，`Tab` 切换本地双控，`R` 重置。
+在 Unity Hub 添加仓库根目录，打开 [Battle.unity](Assets/_Game/Scenes/Battle.unity) 并进入 Play Mode。选择竞技场、双方武器与模式，点击「开始对战」。`R` 重开当前回合，`Esc` 返回选装，新对战从 0 分开始。同机双人用键鼠，单人练习的对手为站桩目标。
+
+[M1PhysicsLab.unity](Assets/_Game/Scenes/M1PhysicsLab.unity) 保留为固定平地调试场。该场景中 `Tab` 切换站桩与双控，双击仅显示技能请求。
 
 ### 双轮盘与键鼠
 
-横屏时两个轮盘位于安全区下方，分别跟踪触点。左轮盘横推移动，上划或下划后按住可分别蓄力跳跃或防御。金色进度环显示蓄力，松手执行，拖回中心取消。右轮盘拖动瞄准，松手保留方向，快速轻点中心两次提交一次技能请求。手机端点底部的 `Reset` 重置。
+横屏时两个轮盘位于安全区下方，分别跟踪触点。左轮盘横推移动，上划或下划后按住可分别蓄力跳跃或防御。金色进度环显示蓄力，松手执行，拖回中心取消。右轮盘拖动瞄准，松手保留方向，快速轻点中心两次提交一次技能请求。在 Battle 中可点「重开回合」恢复场地和角色。
 
 Editor 中可用鼠标左键在任一轮盘模拟触摸。要同时操作两侧，可用键盘控制左侧、鼠标拖动右侧。
 
@@ -47,7 +51,7 @@ python3 .github/ci/check_assets.py
 dotnet test .github/ci/Input.Tests.csproj --configuration Release
 ```
 
-场景、物理和完整输入接线由本地 Unity Editor 验证。在 Unity 的 **Window → General → Test Runner** 选择 **PlayMode**，运行 `StickDuel.M1.PlayModeTests`。实测结果见 [M1 进度](docs/m1_progress.md)。
+场景、物理和完整输入接线由本地 Unity Editor 验证。在 Unity 的 **Window → General → Test Runner** 选择 **PlayMode**，运行 `StickDuel.M1.PlayModeTests`。其中包含 M1 回归和 Battle 场景测试。
 
 ## 目录结构
 
@@ -60,6 +64,8 @@ stick-duel/
 │   ├── design_blueprint_v1.md      # v0.1 设计蓝图
 │   ├── m1_core_feel_plan.md        # M1 计划与 Editor 验收条件
 │   ├── m1_progress.md              # M1 实测记录
+│   ├── m2_arenas_and_weapons_plan.md
+│   ├── m2_progress.md
 │   └── development_modules.md     # 模块架构、职责与双人分工
 ├── Packages/                      # Unity 依赖与版本锁定
 ├── ProjectSettings/               # Editor、URP 与 Physics2D 配置
@@ -73,9 +79,9 @@ stick-duel/
         │   ├── Input/             # 触屏双轮盘、键鼠与统一输入协议
         │   ├── Ragdoll/           # 骨架、地面支撑、步态与关节驱动
         │   ├── Combat/            # 武器接触、灼烧、命中与生命值
-        │   ├── Map/               # 地图数据读取与校验
+        │   ├── Map/               # 地图数据、机关与地形生成
         │   ├── Network/           # M3 局域网发现与权威同步
-        │   ├── UI/                # 调试 HUD 与玩法反馈
+        │   ├── UI/                # 选装界面、跟随镜头、HUD 与视听反馈
         │   └── Editor/            # Unity Editor 配置和校验工具
         ├── ScriptableObjects/
         │   └── Weapons/           # 武器配置
@@ -94,18 +100,11 @@ stick-duel/
 | 三把武器的伤害、质量、挥速与技能参数 | [`Assets/_Game/ScriptableObjects/Weapons/`](Assets/_Game/ScriptableObjects/Weapons) |
 | 三张地图的出生点、淘汰线、平台与机关参数 | [`Assets/_Game/Resources/Maps/`](Assets/_Game/Resources/Maps) |
 
-武器配置由 `WeaponConfig` 提供给战斗层。地图可通过 `MapData.TryLoad` 按 ID 读取和校验，返回供 `MapLoader` 使用的数据。地图解析依赖 Unity 内置的 `com.unity.modules.jsonserialize` 模块。
+武器配置由 `WeaponConfig` 提供给战斗层。地图可通过 `MapData.TryLoad` 按 ID 读取和校验，由 `MapLoader` 在每轮重新生成地形和机关。地图解析依赖 Unity 内置的 `com.unity.modules.jsonserialize` 模块。
 
-已在 macOS ARM64 上用 Unity Editor `6000.3.30f1` 的独立验证工程导入三把武器、读取三张地图，并验证 9 种无效输入均被拒绝。武器参数与地图尺寸为原型初值，玩法效果待试玩验证。
+## 画面与音频
 
-## 原型素材
-
-固定测试场景使用随工程提供的几何角色和光剑外观。下表记录供本地视听接入使用的素材路径。
-
-| 用途 | 文件 |
-| --- | --- |
-| 测试光剑外观 | `Assets/_Game/Art/Weapons/PrototypeLightBlade.png` |
-| 挥砍、命中、拼刀、防御 | `Assets/_Game/Audio/Combat/` 下的 `BladeSwing.wav`、`BladeHit.wav`、`BladeClash.wav` 和 `GuardActivate.wav` |
+Battle 的背景、标志和武器图标位于 `Assets/_Game/Scenery/`。战斗效果由 `CombatFeedback` 驱动，`DuelAudio` 合成短音效。界面使用 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 裁剪出的 Duel UI 字体，见 [SIL OFL 1.1](docs/duel_ui_font_license.txt)。增加中文文案时需同步补齐字形。
 
 ## 开发路线
 
@@ -121,6 +120,8 @@ stick-duel/
 - [v0.1 设计蓝图](docs/design_blueprint_v1.md)
 - [M1 核心手感原型计划](docs/m1_core_feel_plan.md)
 - [M1 进度与实测](docs/m1_progress.md)
+- [M2 地图、武器与本地对战计划](docs/m2_arenas_and_weapons_plan.md)
+- [M2 进度与实测](docs/m2_progress.md)
 - [模块架构、功能清单与双人分工](docs/development_modules.md)
 - [项目工程约定](AGENTS.md)
 

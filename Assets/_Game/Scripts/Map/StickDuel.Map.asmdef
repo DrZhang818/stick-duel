@@ -1,4 +1,5 @@
 {
     "name": "StickDuel.Map",
+    "references": ["StickDuel.Combat"],
     "rootNamespace": "StickDuel.Map"
 }

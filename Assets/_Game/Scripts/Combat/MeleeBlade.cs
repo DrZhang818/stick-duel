@@ -112,7 +112,7 @@ namespace StickDuel.Combat
                 return;
             }
 
-            if (!TryGetEnemyHurtbox(collision, out Hurtbox part))
+            if (config.Kind != WeaponKind.Melee || !TryGetEnemyHurtbox(collision, out Hurtbox part))
                 return;
 
             if (config.HasSustainedContactDamage)
