@@ -7,15 +7,23 @@ namespace StickDuel.Input
     public sealed class DualStickState
     {
         public const float DeadZone = 0.20f;
-        private const float ChargeThreshold = 0.55f;
+        private const float ChargeMinRadius = 0.75f;
+        public const float ChargeHalfAngle = 50f;
+        private static readonly float ChargeSlope = (float)Math.Tan(ChargeHalfAngle * Math.PI / 180);
+        private const double TurnDwell = 0.3;
         private const float TapTravel = 0.16f;
+        private const float TapSeparation = 0.18f;
 
         private readonly Action<PlayerInputEdge> _emit;
         private readonly DoubleTap _taps = new();
         private int? _leftId;
         private int? _rightId;
-        private bool _charging;
+        private bool _turned;
+        private int _zone;
+        private double _readyAt;
+        private bool _chargeSent;
         private Vector2 _tapStart;
+        private Vector2 _previousTap;
 
         public float Radius { get; private set; }
         public Vector2 LeftCenter { get; private set; }
@@ -47,23 +55,32 @@ namespace StickDuel.Input
             RightCenter = right;
         }
 
-        public void Press(int id, Vector2 point, float time)
+        // 圆心坐标与半径相加再相减时有浮点误差，精确落在圆周上的触点也算命中。
+        private bool Contains(Vector2 point, Vector2 center) =>
+            Radius > 0 && Vector2.Distance(point, center) <= Radius + 0.001f;
+
+        internal bool ContainsLeft(Vector2 point) => Contains(point, LeftCenter);
+
+        public void Press(int id, Vector2 point, double time)
         {
             if (Radius <= 0 || id == _leftId || id == _rightId)
                 return;
 
-            if (!LeftActive && Vector2.Distance(point, LeftCenter) <= Radius)
+            if (!LeftActive && ContainsLeft(point))
                 _leftId = id;
-            else if (!RightActive && Vector2.Distance(point, RightCenter) <= Radius)
+            else if (!RightActive && Contains(point, RightCenter))
             {
                 _rightId = id;
                 _tapStart = point;
+                // 比较两次按下的位置。若相距过远，当前按压仍可作为下一对的第一次。
+                if (Vector2.Distance(point, _previousTap) > TapSeparation * Radius)
+                    _taps.Cancel();
                 _taps.Begin(time);
             }
-            Move(id, point);
+            Move(id, point, time);
         }
 
-        public void Move(int id, Vector2 point)
+        public void Move(int id, Vector2 point, double time)
         {
             if (id == _leftId)
             {
@@ -71,22 +88,42 @@ namespace StickDuel.Input
                 float x = LeftOffset.X;
                 float y = LeftOffset.Y;
                 Movement = Math.Sign(x) * Math.Max(0, Math.Abs(x) - DeadZone) / (1 - DeadZone);
-                if (LeftOffset.Length() <= DeadZone)
-                    EndCharge(PlayerInputEdge.CancelCharge);
-                else if (!_charging && Math.Abs(y) >= ChargeThreshold && Math.Abs(y) > Math.Abs(x))
+                // 中心直推时经过的内圈不算转向。横向滑入或退出后重入都要重新停留。
+                // 按离圆心的距离判定推杆幅度，避免竖直高度限制截断扇区两端。
+                float distance = LeftOffset.Length();
+                bool vertical = Math.Abs(x) <= Math.Abs(y) * ChargeSlope + 0.000001f;
+                if (!vertical && distance > DeadZone)
+                    _turned = true;
+                int zone = vertical && distance >= ChargeMinRadius ? Math.Sign(y) : 0;
+                if (zone != _zone)
                 {
-                    _charging = true;
-                    _emit(y > 0 ? PlayerInputEdge.BeginJump : PlayerInputEdge.BeginGuard);
+                    if (_zone != 0)
+                    {
+                        CancelCharge();
+                        _turned = true;
+                    }
+                    _zone = zone;
+                    _readyAt = time + (_turned ? TurnDwell : 0);
                 }
+                Tick(time);
             }
             else if (id == _rightId)
             {
                 RightOffset = Offset(point, RightCenter);
-                if (Vector2.Distance(point, _tapStart) > TapTravel * Radius || RightOffset.Length() > DeadZone)
+                if (Vector2.Distance(point, _tapStart) > TapTravel * Radius)
                     _taps.Cancel();
                 if (RightOffset.Length() > DeadZone)
                     Aim = Vector2.Normalize(RightOffset);
             }
+        }
+
+        // 触点静止时也由采样循环调用。未离开判定区时只发送一次开始事件。
+        public void Tick(double time)
+        {
+            if (_zone == 0 || _chargeSent || time < _readyAt)
+                return;
+            _chargeSent = true;
+            _emit(_zone > 0 ? PlayerInputEdge.BeginAutoJump : PlayerInputEdge.BeginAutoGuard);
         }
 
         private Vector2 Offset(Vector2 point, Vector2 center)
@@ -95,17 +132,17 @@ namespace StickDuel.Input
             return delta / Math.Max(Radius, delta.Length());
         }
 
-        public void Release(int id, Vector2 point, float time)
+        public void Release(int id, Vector2 point, double time)
         {
-            // 最后一帧也可能包含位移，快速划动可能只有按下和抬起两次采样。
-            Move(id, point);
             if (id == _leftId)
             {
-                EndCharge(PlayerInputEdge.ReleaseCharge);
                 ClearLeft();
             }
             else if (id == _rightId)
             {
+                // 快速拖动可能只有按下和抬起两帧，最后一帧也必须检查位移。
+                Move(id, point, time);
+                _previousTap = _tapStart;
                 if (_taps.End(time))
                     _emit(PlayerInputEdge.RequestSkill);
                 _rightId = null;
@@ -117,7 +154,6 @@ namespace StickDuel.Input
         {
             if (id == _leftId)
             {
-                EndCharge(PlayerInputEdge.CancelCharge);
                 ClearLeft();
             }
             else if (id == _rightId)
@@ -130,7 +166,6 @@ namespace StickDuel.Input
 
         public void CancelAll(bool resetAim = false)
         {
-            EndCharge(PlayerInputEdge.CancelCharge);
             ClearLeft();
             _taps.Cancel();
             _rightId = null;
@@ -141,36 +176,40 @@ namespace StickDuel.Input
 
         private void ClearLeft()
         {
+            CancelCharge();
+            _zone = 0;
+            _turned = false;
             _leftId = null;
             LeftOffset = Vector2.Zero;
             Movement = 0;
         }
 
-        private void EndCharge(PlayerInputEdge edge)
+        private void CancelCharge()
         {
-            if (_charging)
-                _emit(edge);
-            _charging = false;
+            if (_chargeSent)
+                _emit(PlayerInputEdge.CancelCharge);
+            _chargeSent = false;
         }
     }
 
     internal sealed class DoubleTap
     {
-        private float? _pressed;
-        private float? _previousLift;
+        private double? _pressed;
+        private double? _previousLift;
+        private const double TimeEpsilon = 0.000001;
 
-        public void Begin(float time) => _pressed = time;
+        public void Begin(double time) => _pressed = time;
 
-        public bool End(float time)
+        public bool End(double time)
         {
-            if (!_pressed.HasValue || time - _pressed.Value > 0.20f)
+            if (!_pressed.HasValue || time - _pressed.Value > 0.20 + TimeEpsilon)
             {
                 Cancel();
                 return false;
             }
 
             _pressed = null;
-            if (_previousLift.HasValue && time - _previousLift.Value <= 0.32f)
+            if (_previousLift.HasValue && time - _previousLift.Value <= 0.32 + TimeEpsilon)
             {
                 _previousLift = null;
                 return true;

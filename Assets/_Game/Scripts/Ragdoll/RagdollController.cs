@@ -39,9 +39,12 @@ namespace StickDuel.Ragdoll
         public bool IsGrounded => _ground != null && _ground.IsGrounded;
         public bool IsCharging => _charge.HasValue;
         public float ChargeFraction => _charge.HasValue ? _heldSeconds / ChargeLimit : 0f;
+        public Vector2 SkillDirection { get; private set; }
         public event Action SkillRequested;
 
-        private float ChargeLimit => _charge == PlayerInputEdge.BeginJump ? JumpChargeLimit : GuardChargeLimit;
+        private bool JumpCharge => _charge is PlayerInputEdge.BeginJump or PlayerInputEdge.BeginAutoJump;
+        private bool AutoCharge => _charge is PlayerInputEdge.BeginAutoJump or PlayerInputEdge.BeginAutoGuard;
+        private float ChargeLimit => JumpCharge ? JumpChargeLimit : GuardChargeLimit;
 
         private void Awake()
         {
@@ -150,6 +153,8 @@ namespace StickDuel.Ragdoll
                 {
                     case PlayerInputEdge.BeginJump:
                     case PlayerInputEdge.BeginGuard:
+                    case PlayerInputEdge.BeginAutoJump:
+                    case PlayerInputEdge.BeginAutoGuard:
                         if (!_charge.HasValue)
                         {
                             _charge = edge;
@@ -157,26 +162,37 @@ namespace StickDuel.Ragdoll
                         }
                         break;
                     case PlayerInputEdge.ReleaseCharge:
-                        ReleaseCharge();
+                        if (!AutoCharge)
+                            ReleaseCharge();
                         break;
                     case PlayerInputEdge.CancelCharge:
                         ClearCharge();
                         break;
                     case PlayerInputEdge.RequestSkill:
+                        // 上、下臂的中心连线平行于肩到腕的连线。记录物理朝向，避免用目标角度抢先出招。
+                        Vector2 arm = lowerHand.position - upperHand.position;
+                        SkillDirection = arm.sqrMagnitude > 0.0001f ? arm.normalized :
+                            (Vector2)(lowerHand.transform.right);
                         SkillRequested?.Invoke();
                         break;
                 }
+            }
+            // 先消费同一物理步中已到达的取消事件，避免离开判定区时误触发。
+            if (AutoCharge && _heldSeconds + 0.000001f >= ChargeLimit)
+            {
+                _heldSeconds = ChargeLimit;
+                ReleaseCharge();
             }
             return Mathf.Clamp(InputSource.Movement, -1f, 1f);
         }
 
         private void ReleaseCharge()
         {
-            if (_charge == PlayerInputEdge.BeginGuard)
+            if (_charge is PlayerInputEdge.BeginGuard or PlayerInputEdge.BeginAutoGuard)
             {
                 Fighter.OpenGuard(Mathf.Lerp(0.16f, 0.75f, ChargeFraction));
             }
-            else if (_charge == PlayerInputEdge.BeginJump && _ground.CanJump)
+            else if (JumpCharge && _ground.CanJump)
             {
                 float liftSpeed = Mathf.Lerp(3.5f, 7.3f, ChargeFraction);
                 // 给各刚体相同速度增量，避免起跳冲量集中在一个关节上。
@@ -215,6 +231,7 @@ namespace StickDuel.Ragdoll
         {
             blade.ClearContacts();
             Fighter.ResetState();
+            SkillDirection = Vector2.zero;
             DrainInput();
             ClearCharge();
             _aim = _initialAim;

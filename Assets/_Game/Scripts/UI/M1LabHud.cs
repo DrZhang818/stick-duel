@@ -128,7 +128,7 @@ namespace StickDuel.UI
                 GUI.Label(new Rect(safe.x, bottom - 4.5f * unit, safe.width, 2 * unit),
                           "A/D move   W/S charge   Tab mode   R reset", _centered);
                 GUI.Label(new Rect(safe.x, bottom - 2.7f * unit, safe.width, 2 * unit),
-                          _lab.DualControl ? "P2 arrows   IJKL aim   U x2 skill" : "Right stick: drag to aim, tap twice for skill",
+                          _lab.DualControl ? "P2 arrows   IJKL aim   U x2 skill" : "Hold top/bottom to charge   Double-tap the same spot for skill",
                           _centered);
             }
             if (Time.time < _clashUntil)
