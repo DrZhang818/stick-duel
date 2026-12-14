@@ -26,7 +26,7 @@ MonoBehaviour:
   skill:
     kind: 0
     cooldownSeconds: 5
-    dashImpulse: 4.5
+    dashImpulse: 62
     shockwaveRadius: 0
     shockwaveImpulse: 0
     chargeSeconds: 0

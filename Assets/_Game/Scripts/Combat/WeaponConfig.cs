@@ -62,6 +62,9 @@ namespace StickDuel.Combat
         [SerializeField, Min(0.01f)] private float referenceHitSpeed = 5f;
         [SerializeField, Min(0f)] private float knockbackImpulse = 2f;
 
+        [SerializeField] private Vector2 hitboxSize = new(1.08f, 0.125f);
+        [SerializeField] private Vector2 hitboxCenter = new(0.63f, 0);
+
         [Header("持续接触灼烧")]
         [SerializeField, Min(0f)] private float sustainedContactDamage;
         [SerializeField, Min(0.05f)] private float sustainedContactInterval = 0.22f;
@@ -73,6 +76,8 @@ namespace StickDuel.Combat
         public string DisplayName => displayName;
         public WeaponKind Kind => kind;
         public float Mass => mass;
+        public Vector2 HitboxSize => hitboxSize;
+        public Vector2 HitboxCenter => hitboxCenter;
         public float SwingDegreesPerSecond => swingDegreesPerSecond;
         public float BaseDamage => baseDamage;
         public float ReferenceHitSpeed => referenceHitSpeed;

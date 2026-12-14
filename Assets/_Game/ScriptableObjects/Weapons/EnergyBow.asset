@@ -20,6 +20,8 @@ MonoBehaviour:
   baseDamage: 15
   referenceHitSpeed: 15
   knockbackImpulse: 1.2
+  hitboxSize: {x: 0.17, y: 1.03}
+  hitboxCenter: {x: 0.19, y: 0}
   skill:
     kind: 2
     cooldownSeconds: 1.5

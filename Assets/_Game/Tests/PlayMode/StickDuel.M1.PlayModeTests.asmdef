@@ -5,7 +5,8 @@
         "StickDuel.Input",
         "StickDuel.Combat",
         "StickDuel.Ragdoll",
-        "StickDuel.Core"
+        "StickDuel.Core",
+        "StickDuel.Map"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

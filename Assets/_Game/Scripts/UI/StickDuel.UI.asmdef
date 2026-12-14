@@ -5,6 +5,7 @@
         "StickDuel.Core",
         "StickDuel.Input",
         "StickDuel.Ragdoll",
-        "StickDuel.Combat"
+        "StickDuel.Combat",
+        "StickDuel.Map"
     ]
 }

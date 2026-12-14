@@ -48,19 +48,33 @@ namespace StickDuel.Ragdoll
             _parts = GetComponentsInChildren<Rigidbody2D>();
             _restPositions = new Vector2[_parts.Length];
             _restAngles = new float[_parts.Length];
-            float mass = 0f;
+            float mass = CalculateMass();
             for (int i = 0; i < _parts.Length; i++)
             {
                 Transform part = _parts[i].transform;
                 _restPositions[i] = transform.InverseTransformPoint(part.position);
                 _restAngles[i] = part.eulerAngles.z - transform.eulerAngles.z;
-                mass += _parts[i].mass;
             }
 
             _ground = new GroundSupport(leftLeg.GetComponent<Collider2D>(), rightLeg.GetComponent<Collider2D>());
             _locomotion = new RagdollLocomotion(torso, leftLeg, rightLeg,
                                                FindPart("Upper Arm L"), FindPart("Lower Arm L"), mass);
             _aim = _initialAim;
+        }
+
+        private float CalculateMass()
+        {
+            float mass = 0f;
+            foreach (var part in _parts)
+                mass += part.mass;
+            return mass;
+        }
+
+        public void SetWeaponMass(float mass)
+        {
+            // 换装发生在 Awake 之后，水平驱动和竖直支撑需要使用同一份新总质量。
+            _bladeBody.mass = mass;
+            _locomotion.SetMass(CalculateMass());
         }
 
         private Rigidbody2D FindPart(string partName)
