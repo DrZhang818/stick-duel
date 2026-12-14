@@ -97,25 +97,40 @@ namespace StickDuel.Tests
             {
                 first.AimDirection = Vector2.right * direction;
                 second.AimDirection = -first.AimDirection;
-                yield return Ticks(100);
-                AssertHorizontalArm(_lab.PlayerOne, direction);
-                AssertHorizontalArm(_lab.PlayerTwo, -direction);
+                // 连续观察正反两个方向，避免只在振荡的某一个相位采样。
+                yield return Ticks(79);
+                var wait = new WaitForFixedUpdate();
+                float lastFirst = 0f, lastSecond = 0f;
+                for (int step = 80; step <= 200; step++)
+                {
+                    yield return wait;
+                    float a = AssertHorizontalArm(_lab.PlayerOne, direction, step);
+                    float b = AssertHorizontalArm(_lab.PlayerTwo, -direction, step);
+                    if (step > 80)
+                    {
+                        Assert.That(Mathf.Abs(a - lastFirst), Is.LessThan(3f), $"P1 elbow jitter at step {step}");
+                        Assert.That(Mathf.Abs(b - lastSecond), Is.LessThan(3f), $"P2 elbow jitter at step {step}");
+                    }
+                    lastFirst = a;
+                    lastSecond = b;
+                }
             }
         }
 
-        private static void AssertHorizontalArm(RagdollController fighter, float direction)
+        private static float AssertHorizontalArm(RagdollController fighter, float direction, int step)
         {
             var upper = fighter.transform.Find("Upper Arm R").GetComponent<Rigidbody2D>();
             var lower = fighter.transform.Find("Lower Arm R").GetComponent<Rigidbody2D>();
             float horizontal = direction > 0f ? 0f : 180f;
             float upperSlope = direction * Mathf.DeltaAngle(horizontal, upper.rotation);
             float lowerSlope = direction * Mathf.DeltaAngle(horizontal, lower.rotation);
-            string pose = $"{fighter.name} aiming {horizontal}°";
+            string pose = $"{fighter.name} aiming {horizontal}° step {step}";
             Assert.That(upperSlope, Is.InRange(-35f, -5f), pose + " elbow below shoulder");
             Assert.That(lowerSlope - upperSlope, Is.GreaterThan(5f), pose + " elbow below shoulder-wrist line");
             Assert.That(Mathf.Abs(lowerSlope), Is.LessThan(20f), pose + " forearm near level");
             Assert.That(Mathf.Abs(Mathf.DeltaAngle(horizontal, fighter.BladeBody.rotation)),
                         Is.LessThan(15f), pose + " horizontal aim");
+            return lowerSlope - upperSlope;
         }
 
         [UnityTest]

@@ -24,6 +24,9 @@ namespace StickDuel.Ragdoll
         private Vector2[] _restPositions;
         private float[] _restAngles;
         private Rigidbody2D _bladeBody;
+        private HingeJoint2D _shoulder;
+        private HingeJoint2D _elbow;
+        private HingeJoint2D _wrist;
         private GroundSupport _ground;
         private RagdollLocomotion _locomotion;
         private Vector2 _aim;
@@ -50,6 +53,9 @@ namespace StickDuel.Ragdoll
         {
             Fighter = GetComponent<Combatant>();
             _bladeBody = blade.GetComponent<Rigidbody2D>();
+            _shoulder = upperHand.GetComponent<HingeJoint2D>();
+            _elbow = lowerHand.GetComponent<HingeJoint2D>();
+            _wrist = _bladeBody.GetComponent<HingeJoint2D>();
             _parts = GetComponentsInChildren<Rigidbody2D>();
             _restPositions = new Vector2[_parts.Length];
             _restAngles = new float[_parts.Length];
@@ -222,9 +228,44 @@ namespace StickDuel.Ragdoll
             }
             float swingSpeed = blade.Config.SwingDegreesPerSecond;
             // 左右平举时肘部都自然下垂，经过正上或正下方时弯曲量连续过零。
-            JointDrive.HoldAngle(upperHand, aimAngle - 16f * horizontal, swingSpeed, 16f * strength, 0.13f);
-            JointDrive.HoldAngle(lowerHand, aimAngle + 5f * horizontal, swingSpeed, 9f * strength, 0.07f);
-            JointDrive.HoldAngle(_bladeBody, aimAngle, swingSpeed, 9f * strength, 0.06f);
+            float upperTarget = aimAngle - 16f * horizontal;
+            float lowerTarget = aimAngle + 5f * horizontal;
+
+            // 落地时逐段抵消重力矩。腾空时骨架一起下落，无需继续向上托举。
+            float gravity = _ground.CanSupportHeight ? -Physics2D.gravity.y * strength : 0f;
+            float wristLoad = _bladeBody.mass * _bladeBody.gravityScale;
+            float elbowLoad = wristLoad + lowerHand.mass * lowerHand.gravityScale;
+            float moment = wristLoad * (_bladeBody.centerOfMass - _wrist.anchor).magnitude;
+
+            // 快速屈伸时两段角速度相反。整臂转动共用阻尼，肘部只需较小的独立制动。
+            float swing = (upperHand.angularVelocity + lowerHand.angularVelocity + _bladeBody.angularVelocity) / 3f;
+            float drag = swing * Mathf.Deg2Rad * Mathf.Max(0.65f, 1.6f * moment);
+            HoldArm(upperHand, upperTarget, swingSpeed, 16f * strength, 0.9f,
+                    gravity * LoadMoment(upperHand, _shoulder, _elbow, elbowLoad) - drag);
+            HoldArm(lowerHand, lowerTarget, swingSpeed, 9f * strength, 0.42f,
+                    gravity * LoadMoment(lowerHand, _elbow, _wrist, wristLoad) - drag);
+            // 偏心负载的静态重力矩可能超过原有扭矩上限，须给转向留出余量。
+            float wristTorque = Mathf.Max(9f, 1.5f * moment * Mathf.Abs(Physics2D.gravity.y));
+            HoldArm(_bladeBody, aimAngle, swingSpeed, wristTorque * strength, 1.4f,
+                    gravity * LoadMoment(_bladeBody, _wrist, null, 0f) - drag);
+        }
+
+        private static float LoadMoment(Rigidbody2D body, HingeJoint2D pivot, HingeJoint2D next, float load)
+        {
+            // 自重作用在本段质心，后续各段的重量通过下一个铰链传入。
+            Vector2 lever = (body.centerOfMass - pivot.anchor) * (body.mass * body.gravityScale);
+            if (next != null)
+                lever += (next.connectedAnchor - pivot.anchor) * load;
+            return body.GetVector(lever).x;
+        }
+
+        private static void HoldArm(Rigidbody2D body, float target, float speed, float limit,
+                                    float damping, float bias)
+        {
+            float error = Mathf.DeltaAngle(body.rotation, target);
+            float desired = Mathf.Clamp(error * 16f, -speed, speed);
+            float torque = damping * (desired - body.angularVelocity) * Mathf.Deg2Rad;
+            body.AddTorque(Mathf.Clamp(torque + bias, -limit, limit));
         }
 
         public void ResetPose()
