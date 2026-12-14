@@ -1,7 +1,9 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using StickDuel.Combat;
 using StickDuel.Core;
+using StickDuel.Input;
 using StickDuel.Map;
 using StickDuel.Ragdoll;
 using UnityEngine;
@@ -64,25 +66,63 @@ namespace StickDuel.Tests
                 yield return new WaitForFixedUpdate();
         }
 
+        private sealed class FixedInput : IPlayerInput
+        {
+            public float Movement { get; set; }
+            public Vector2 AimDirection { get; set; } = Vector2.right;
+
+            public bool TryDequeue(out PlayerInputEdge edge)
+            {
+                edge = default;
+                return false;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WeaponMassDoesNotChangeAirAcceleration()
+        {
+            yield return SceneManager.LoadSceneAsync("Battle");
+            _session = Object.FindFirstObjectByType<BattleSession>();
+            _session.StartMatch("classic_cliff", 0, 1, true);
+            foreach (var player in _session.Players)
+                player.InputSource = new FixedInput { Movement = 1f };
+
+            // 出生后第一步尚未接地，用质心速度排除关节内力和脚底摩擦的影响。
+            yield return new WaitForFixedUpdate();
+            float Speed(RagdollController player)
+            {
+                var parts = player.GetComponentsInChildren<Rigidbody2D>();
+                return parts.Sum(p => p.mass * p.linearVelocityX) / parts.Sum(p => p.mass);
+            }
+            float light = Speed(_session.Players[0]);
+            Assert.That(light, Is.GreaterThan(0f));
+            Assert.That(Speed(_session.Players[1]), Is.EqualTo(light).Within(0.002f));
+        }
+
         [UnityTest]
         public IEnumerator BridgeIsAnchoredAndLavaRisesAfterDelay()
         {
             yield return Play("lava_bridge", 0, 0);
-            Assert.That(Object.FindObjectsByType<HingeJoint2D>(FindObjectsSortMode.None).Length, Is.EqualTo(25));
             var pieces = _session.Arena.Pieces;
-            var lava = pieces[10].box;
+            var bridge = _session.Arena.Data.Elements.Single(e => e.Type == "RopeBridge");
+            var planks = pieces.Where(p => p.data == bridge).Select(p => p.box).ToArray();
+            Assert.That(planks.Length, Is.EqualTo(bridge.Segments));
+            Assert.That(planks.Sum(p => p.GetComponents<HingeJoint2D>().Length), Is.EqualTo(bridge.Segments + 1));
+            var lava = pieces.Single(p => p.data.Type == "RisingLava").box;
             Assert.That(lava.bounds.max.y, Is.EqualTo(-9).Within(0.01f));
             yield return Ticks(550);
             Assert.That(lava.bounds.max.y, Is.InRange(-8.9f, -8.6f));
-            Assert.That(pieces[2].box.transform.TransformPoint(-0.625f, 0, 0).x, Is.EqualTo(-5).Within(0.08f));
-            Assert.That(pieces[5].box.transform.position.y, Is.InRange(-1.4f, 0.2f));
+            float anchorX = planks[0].transform.TransformPoint(-planks[0].size.x / 2, 0, 0).x;
+            Assert.That(anchorX, Is.EqualTo(bridge.StartX).Within(0.08f));
+            Assert.That(planks[planks.Length / 2].transform.position.y, Is.InRange(-1.4f, 0.2f));
             Move(_one, new Vector2(0, -9));
             yield return Ticks(2);
             Assert.That(_session.Winner, Is.EqualTo(1));
             Assert.That(_session.Scores[1], Is.EqualTo(1));
             yield return Ticks(105);
             Assert.That(_session.Round, Is.EqualTo(2));
-            Assert.That(_session.Arena.Pieces[10].box.bounds.max.y, Is.EqualTo(-9).Within(0.01f));
+            var newLava = _session.Arena.Pieces.Single(p => p.data.Type == "RisingLava").box;
+            Assert.That(newLava.bounds.max.y, Is.EqualTo(-9).Within(0.01f));
             Assert.That(_session.Scores[1], Is.EqualTo(1));
         }
 
@@ -100,7 +140,8 @@ namespace StickDuel.Tests
             float peak = 0;
             int launches = 0;
             _session.Arena.Pieces[2].box.GetComponent<BouncePad>().Launched += _ => launches++;
-            for (int i = 0; i < 48; ++i)
+            // 从移到垫子上方开始计时，留出落垫和上升至最高点的时间。
+            for (int i = 0; i < 80; ++i)
             {
                 yield return new WaitForFixedUpdate();
                 peak = Mathf.Max(peak, _one.Torso.position.y);
@@ -198,7 +239,10 @@ namespace StickDuel.Tests
         public IEnumerator ArrowHitsTheOpponentThroughPhysics()
         {
             yield return Play("classic_cliff", 2, 2);
-            // 把对手移入平射有效射程，保留箭的自然下坠和真实碰撞。
+            // 让对手抬高手臂，避免持械姿势变化使武器先于身体挡下箭矢。
+            _two.InputSource = new FixedInput { AimDirection = Vector2.up };
+            yield return Ticks(100);
+            Assert.That(_two.BladeBody.position.y, Is.GreaterThan(_two.Torso.position.y));
             Move(_two, new Vector2(1.25f, 1.2f));
             int hits = 0;
             _two.Fighter.Hit += hit => { if (hit.Speed > 8) ++hits; };

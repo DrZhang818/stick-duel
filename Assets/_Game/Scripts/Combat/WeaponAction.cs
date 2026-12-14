@@ -33,7 +33,6 @@ namespace StickDuel.Combat
             _ownColliders = owner.GetComponentsInChildren<Collider2D>();
             Config = config;
             blade.Configure(owner, config);
-            _body.mass = config.Mass;
             var shape = blade.GetComponent<BoxCollider2D>();
             shape.size = config.HitboxSize;
             shape.offset = config.HitboxCenter;

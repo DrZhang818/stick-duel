@@ -19,7 +19,7 @@ namespace StickDuel.Ragdoll
         private readonly Rigidbody2D _offLowerArm;
         private readonly Collider2D _leftFoot;
         private readonly Collider2D _rightFoot;
-        private readonly float _mass;
+        private float _mass;
         private readonly PhysicsMaterial2D _stanceFootMaterial;
         private readonly PhysicsMaterial2D _swingFootMaterial;
         private float _stepPhase;
@@ -42,6 +42,8 @@ namespace StickDuel.Ragdoll
             _swingFootMaterial = new PhysicsMaterial2D("FootSwing") { friction = SwingFriction, bounciness = 0f };
             SetFootFriction(false, false);
         }
+
+        public void SetMass(float mass) => _mass = mass;
 
         public void Step(float movement, float muscleStrength, GroundSupport support, float dt)
         {

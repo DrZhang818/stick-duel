@@ -80,7 +80,9 @@ namespace StickDuel.Core
             {
                 var player = _players[i];
                 var action = player.Blade.gameObject.AddComponent<WeaponAction>();
-                action.Equip(player.Blade, weapons[_loadout[i]], player.Fighter, _players[1 - i].Torso,
+                var config = weapons[_loadout[i]];
+                player.SetWeaponMass(config.Mass);
+                action.Equip(player.Blade, config, player.Fighter, _players[1 - i].Torso,
                              Arena.transform, _map.GravityScale);
                 player.SkillRequested += action.Request;
                 _actions[i] = action;
