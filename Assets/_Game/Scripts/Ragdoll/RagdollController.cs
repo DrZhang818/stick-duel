@@ -9,8 +9,10 @@ namespace StickDuel.Ragdoll
     public sealed class RagdollController : MonoBehaviour
     {
         [SerializeField] private Rigidbody2D torso;
-        [SerializeField] private Rigidbody2D leftLeg;
-        [SerializeField] private Rigidbody2D rightLeg;
+        [SerializeField] private Rigidbody2D leftThigh;
+        [SerializeField] private Rigidbody2D leftShin;
+        [SerializeField] private Rigidbody2D rightThigh;
+        [SerializeField] private Rigidbody2D rightShin;
         [SerializeField] private Rigidbody2D upperHand;
         [SerializeField] private Rigidbody2D lowerHand;
         [SerializeField] private MeleeBlade blade;
@@ -22,6 +24,9 @@ namespace StickDuel.Ragdoll
         private Vector2[] _restPositions;
         private float[] _restAngles;
         private Rigidbody2D _bladeBody;
+        private HingeJoint2D _shoulder;
+        private HingeJoint2D _elbow;
+        private HingeJoint2D _wrist;
         private GroundSupport _ground;
         private RagdollLocomotion _locomotion;
         private Vector2 _aim;
@@ -37,14 +42,20 @@ namespace StickDuel.Ragdoll
         public bool IsGrounded => _ground != null && _ground.IsGrounded;
         public bool IsCharging => _charge.HasValue;
         public float ChargeFraction => _charge.HasValue ? _heldSeconds / ChargeLimit : 0f;
+        public Vector2 SkillDirection { get; private set; }
         public event Action SkillRequested;
 
-        private float ChargeLimit => _charge == PlayerInputEdge.BeginJump ? JumpChargeLimit : GuardChargeLimit;
+        private bool JumpCharge => _charge is PlayerInputEdge.BeginJump or PlayerInputEdge.BeginAutoJump;
+        private bool AutoCharge => _charge is PlayerInputEdge.BeginAutoJump or PlayerInputEdge.BeginAutoGuard;
+        private float ChargeLimit => JumpCharge ? JumpChargeLimit : GuardChargeLimit;
 
         private void Awake()
         {
             Fighter = GetComponent<Combatant>();
             _bladeBody = blade.GetComponent<Rigidbody2D>();
+            _shoulder = upperHand.GetComponent<HingeJoint2D>();
+            _elbow = lowerHand.GetComponent<HingeJoint2D>();
+            _wrist = _bladeBody.GetComponent<HingeJoint2D>();
             _parts = GetComponentsInChildren<Rigidbody2D>();
             _restPositions = new Vector2[_parts.Length];
             _restAngles = new float[_parts.Length];
@@ -56,8 +67,8 @@ namespace StickDuel.Ragdoll
                 _restAngles[i] = part.eulerAngles.z - transform.eulerAngles.z;
             }
 
-            _ground = new GroundSupport(leftLeg.GetComponent<Collider2D>(), rightLeg.GetComponent<Collider2D>());
-            _locomotion = new RagdollLocomotion(torso, leftLeg, rightLeg,
+            _ground = new GroundSupport(leftShin.GetComponent<Collider2D>(), rightShin.GetComponent<Collider2D>());
+            _locomotion = new RagdollLocomotion(torso, leftThigh, leftShin, rightThigh, rightShin,
                                                FindPart("Upper Arm L"), FindPart("Lower Arm L"), mass);
             _aim = _initialAim;
         }
@@ -88,12 +99,15 @@ namespace StickDuel.Ragdoll
             _locomotion?.ReleaseMaterials();
         }
 
-        public void ConfigureRig(Rigidbody2D torsoBody, Rigidbody2D leftLegBody, Rigidbody2D rightLegBody,
+        public void ConfigureRig(Rigidbody2D torsoBody, Rigidbody2D leftThighBody, Rigidbody2D leftShinBody,
+                                 Rigidbody2D rightThighBody, Rigidbody2D rightShinBody,
                                  Rigidbody2D upperHandBody, Rigidbody2D lowerHandBody, MeleeBlade weapon)
         {
             torso = torsoBody;
-            leftLeg = leftLegBody;
-            rightLeg = rightLegBody;
+            leftThigh = leftThighBody;
+            leftShin = leftShinBody;
+            rightThigh = rightThighBody;
+            rightShin = rightShinBody;
             upperHand = upperHandBody;
             lowerHand = lowerHandBody;
             blade = weapon;
@@ -159,6 +173,8 @@ namespace StickDuel.Ragdoll
                 {
                     case PlayerInputEdge.BeginJump:
                     case PlayerInputEdge.BeginGuard:
+                    case PlayerInputEdge.BeginAutoJump:
+                    case PlayerInputEdge.BeginAutoGuard:
                         if (!_charge.HasValue)
                         {
                             _charge = edge;
@@ -166,26 +182,37 @@ namespace StickDuel.Ragdoll
                         }
                         break;
                     case PlayerInputEdge.ReleaseCharge:
-                        ReleaseCharge();
+                        if (!AutoCharge)
+                            ReleaseCharge();
                         break;
                     case PlayerInputEdge.CancelCharge:
                         ClearCharge();
                         break;
                     case PlayerInputEdge.RequestSkill:
+                        // 上、下臂的中心连线平行于肩到腕的连线。记录物理朝向，避免用目标角度抢先出招。
+                        Vector2 arm = lowerHand.position - upperHand.position;
+                        SkillDirection = arm.sqrMagnitude > 0.0001f ? arm.normalized :
+                            (Vector2)(lowerHand.transform.right);
                         SkillRequested?.Invoke();
                         break;
                 }
+            }
+            // 先消费同一物理步中已到达的取消事件，避免离开判定区时误触发。
+            if (AutoCharge && _heldSeconds + 0.000001f >= ChargeLimit)
+            {
+                _heldSeconds = ChargeLimit;
+                ReleaseCharge();
             }
             return Mathf.Clamp(InputSource.Movement, -1f, 1f);
         }
 
         private void ReleaseCharge()
         {
-            if (_charge == PlayerInputEdge.BeginGuard)
+            if (_charge is PlayerInputEdge.BeginGuard or PlayerInputEdge.BeginAutoGuard)
             {
                 Fighter.OpenGuard(Mathf.Lerp(0.16f, 0.75f, ChargeFraction));
             }
-            else if (_charge == PlayerInputEdge.BeginJump && _ground.CanJump)
+            else if (JumpCharge && _ground.CanJump)
             {
                 float liftSpeed = Mathf.Lerp(3.5f, 7.3f, ChargeFraction);
                 // 给各刚体相同速度增量，避免起跳冲量集中在一个关节上。
@@ -206,17 +233,60 @@ namespace StickDuel.Ragdoll
         private void AimWeapon(float strength)
         {
             float aimAngle = Mathf.Atan2(_aim.y, _aim.x) * Mathf.Rad2Deg;
+            float horizontal = _aim.x;
+            // 水平突然反向时，肩、肘各自取最短转角会向相反方向转。先一起向上转过死点。
+            if (Mathf.Abs(horizontal) > 0.95f && horizontal * Mathf.Cos(upperHand.rotation * Mathf.Deg2Rad) < -0.65f)
+            {
+                aimAngle = 90f;
+                horizontal = 0f;
+            }
             float swingSpeed = blade.Config.SwingDegreesPerSecond;
-            // 肩、肘和手腕承载下游肢体，控制增益要考虑这些部位的惯量。
-            JointDrive.HoldAngle(upperHand, aimAngle - 16f, swingSpeed, 16f * strength, 0.13f);
-            JointDrive.HoldAngle(lowerHand, aimAngle + 5f, swingSpeed, 9f * strength, 0.07f);
-            JointDrive.HoldAngle(_bladeBody, aimAngle, swingSpeed, 9f * strength, 0.06f);
+            // 左右平举时肘部都自然下垂，经过正上或正下方时弯曲量连续过零。
+            float upperTarget = aimAngle - 16f * horizontal;
+            float lowerTarget = aimAngle + 5f * horizontal;
+
+            // 落地时逐段抵消重力矩。腾空时骨架一起下落，无需继续向上托举。
+            float gravity = _ground.CanSupportHeight ? -Physics2D.gravity.y * strength : 0f;
+            float wristLoad = _bladeBody.mass * _bladeBody.gravityScale;
+            float elbowLoad = wristLoad + lowerHand.mass * lowerHand.gravityScale;
+            float moment = wristLoad * (_bladeBody.centerOfMass - _wrist.anchor).magnitude;
+
+            // 快速屈伸时两段角速度相反。整臂转动共用阻尼，肘部只需较小的独立制动。
+            float swing = (upperHand.angularVelocity + lowerHand.angularVelocity + _bladeBody.angularVelocity) / 3f;
+            float drag = swing * Mathf.Deg2Rad * Mathf.Max(0.65f, 1.6f * moment);
+            HoldArm(upperHand, upperTarget, swingSpeed, 16f * strength, 0.9f,
+                    gravity * LoadMoment(upperHand, _shoulder, _elbow, elbowLoad) - drag);
+            HoldArm(lowerHand, lowerTarget, swingSpeed, 9f * strength, 0.42f,
+                    gravity * LoadMoment(lowerHand, _elbow, _wrist, wristLoad) - drag);
+            // 偏心负载的静态重力矩可能超过原有扭矩上限，须给转向留出余量。
+            float wristTorque = Mathf.Max(9f, 1.5f * moment * Mathf.Abs(Physics2D.gravity.y));
+            HoldArm(_bladeBody, aimAngle, swingSpeed, wristTorque * strength, 1.4f,
+                    gravity * LoadMoment(_bladeBody, _wrist, null, 0f) - drag);
+        }
+
+        private static float LoadMoment(Rigidbody2D body, HingeJoint2D pivot, HingeJoint2D next, float load)
+        {
+            // 自重作用在本段质心，后续各段的重量通过下一个铰链传入。
+            Vector2 lever = (body.centerOfMass - pivot.anchor) * (body.mass * body.gravityScale);
+            if (next != null)
+                lever += (next.connectedAnchor - pivot.anchor) * load;
+            return body.GetVector(lever).x;
+        }
+
+        private static void HoldArm(Rigidbody2D body, float target, float speed, float limit,
+                                    float damping, float bias)
+        {
+            float error = Mathf.DeltaAngle(body.rotation, target);
+            float desired = Mathf.Clamp(error * 16f, -speed, speed);
+            float torque = damping * (desired - body.angularVelocity) * Mathf.Deg2Rad;
+            body.AddTorque(Mathf.Clamp(torque + bias, -limit, limit));
         }
 
         public void ResetPose()
         {
             blade.ClearContacts();
             Fighter.ResetState();
+            SkillDirection = Vector2.zero;
             DrainInput();
             ClearCharge();
             _aim = _initialAim;

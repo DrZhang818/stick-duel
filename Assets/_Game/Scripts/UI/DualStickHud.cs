@@ -23,6 +23,21 @@ namespace StickDuel.UI
             DrawStick(left, sticks.LeftOffset, radius, sticks.LeftActive, player.Fighter.IsGuarding);
             DrawStick(right, sticks.RightOffset, radius, sticks.RightActive, skillFlash);
 
+            // 两段短弧标出上下蓄力区，金色点显示请求技能时手臂的实际方向。
+            int halfSteps = Mathf.CeilToInt(DualStickState.ChargeHalfAngle / 4f);
+            for (int i = -halfSteps; i <= halfSteps; i++)
+            {
+                float angle = i * DualStickState.ChargeHalfAngle * Mathf.Deg2Rad / halfSteps;
+                Vector2 marker = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * (radius * 0.96f);
+                Circle(left + marker, radius * 0.033f, Active);
+                Circle(left - marker, radius * 0.033f, Active);
+            }
+            if (skillFlash)
+            {
+                Vector2 arm = player.SkillDirection;
+                Circle(right + new Vector2(arm.x, -arm.y) * (radius * 1.10f), radius * 0.075f, Charged);
+            }
+
             // 松开后摇杆回中，用外圈指示点保留上一次瞄准方向。
             Circle(right + Direction(sticks.Aim) * radius, radius * 0.061f, Active);
             if (!player.IsCharging)

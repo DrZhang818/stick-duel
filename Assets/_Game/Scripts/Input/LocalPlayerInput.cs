@@ -31,6 +31,7 @@ namespace StickDuel.Input
             if (Sticks != null)
             {
                 SamplePointers();
+                Sticks.Tick(Time.unscaledTimeAsDouble);
                 if (Sticks.LeftActive)
                     return;
 
@@ -46,8 +47,8 @@ namespace StickDuel.Input
                 _keyboardAim = aim.normalized;
 
             if (LegacyInput.GetKeyDown(KeyCode.U))
-                _skillKey.Begin(Time.unscaledTime);
-            if (LegacyInput.GetKeyUp(KeyCode.U) && _skillKey.End(Time.unscaledTime))
+                _skillKey.Begin(Time.unscaledTimeAsDouble);
+            if (LegacyInput.GetKeyUp(KeyCode.U) && _skillKey.End(Time.unscaledTimeAsDouble))
                 _edges.Enqueue(PlayerInputEdge.RequestSkill);
         }
 
@@ -91,18 +92,18 @@ namespace StickDuel.Input
             {
                 case TouchPhase.Began:
                     // 左轮盘接管前取消已有键盘蓄力，释放事件不能跨输入源生效。
-                    if (_chargeKey != KeyCode.None && Point.Distance(point, Sticks.LeftCenter) <= Sticks.Radius)
+                    if (_chargeKey != KeyCode.None && Sticks.ContainsLeft(point))
                     {
                         _edges.Enqueue(PlayerInputEdge.CancelCharge);
                         _chargeKey = KeyCode.None;
                     }
-                    Sticks.Press(id, point, Time.unscaledTime);
+                    Sticks.Press(id, point, Time.unscaledTimeAsDouble);
                     break;
                 case TouchPhase.Moved:
-                    Sticks.Move(id, point);
+                    Sticks.Move(id, point, Time.unscaledTimeAsDouble);
                     break;
                 case TouchPhase.Ended:
-                    Sticks.Release(id, point, Time.unscaledTime);
+                    Sticks.Release(id, point, Time.unscaledTimeAsDouble);
                     break;
                 case TouchPhase.Canceled:
                     Sticks.Cancel(id);
